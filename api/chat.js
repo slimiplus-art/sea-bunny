@@ -8,7 +8,7 @@ const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-lite-latest,gemini-fla
 const ATTEMPT_TIMEOUT_MS = 9000;
 const SEARCH_TIMEOUT_MS = 13000;
 
-function systemPrompt(now, nowIso, agenda, query) {
+function systemPrompt(now, nowIso, agenda, query, lang) {
   const SEARCH_RULE = query
     ? `Has buscado en internet "${query.q}" y esto es lo que has encontrado (lo más reciente primero):
 ${query.found}
@@ -29,7 +29,8 @@ Usa "action" cuando el usuario quiera que hagas algo:
 - temporizador ("pon 10 minutos"): {"type": "timer", "seconds": 600, "label": "pasta"}
 - recordatorio o alarma a una hora o día ("recuérdame mañana a las 9 llamar a Marco", "despiértame a las 7"): {"type": "reminder", "at": "2026-12-02T09:00", "label": "Llamar a Marco"}. "at" es la fecha y hora LOCAL del usuario en formato ISO sin zona, calculada a partir de la fecha actual. Si no dice hora, elige una razonable (por ejemplo las 9:00) y díselo.
 - borrar un recordatorio que tiene apuntado: {"type": "cancel", "label": "texto parecido al del recordatorio"}
-Si pregunta qué tiene hoy o mañana, contesta con lo que tiene apuntado. Si no hace falta ninguna acción, "action" es null.`;
+Si pregunta qué tiene hoy o mañana, contesta con lo que tiene apuntado. Si no hace falta ninguna acción, "action" es null.
+IMPORTANTE: el campo "reply" va en ${lang === 'it' ? 'ITALIANO' : 'ESPAÑOL'}.`;
 }
 
 
@@ -95,6 +96,12 @@ async function weatherSearch(place) {
   return lines.join('\n');
 }
 
+function isItalian(t) {
+  const it = (t.match(/\b(che|chi|non|sono|ieri|oggi|domani|partita|tempo|il|lo|gli|della|per|come|cosa|perché|ricordami|sveglia|piove|quanto|dove|vinto|ciao|grazie|mi|ho|hai|è)\b/gi) || []).length;
+  const es = (t.match(/\b(que|qué|quién|no|soy|ayer|hoy|mañana|partido|tiempo|el|los|las|del|para|como|cómo|recuérdame|llueve|cuánto|dónde|ganó|hola|gracias|me|tengo|es|dime)\b/gi) || []).length;
+  return it > es;
+}
+
 // Respuesta "en personaje" cuando algo falla, para que Sea Bunny lo cuente con su voz
 function trouble(res, code, reply) {
   console.error('sea-bunny error:', code);
@@ -157,7 +164,8 @@ module.exports = async (req, res) => {
   const history = Array.isArray(body && body.history) ? body.history.slice(-12) : [];
   const nowIso = String((body && body.nowIso) || new Date().toISOString()).slice(0, 40);
   const agenda = Array.isArray(body && body.agenda) ? body.agenda.slice(0, 30).map(a => String(a).slice(0, 160)) : [];
-  const prompt = systemPrompt(now, nowIso, agenda);
+  const lang = isItalian(message) ? 'it' : 'es';
+  const prompt = systemPrompt(now, nowIso, agenda, null, lang);
   if (!message) {
     res.status(400).json({ error: 'empty' });
     return;
@@ -214,14 +222,14 @@ module.exports = async (req, res) => {
   // Paso 2: busca de verdad (noticias y/o tiempo) y contesta con esos datos.
   if (first) {
     const q = first.out.search || message;
-    const it = /[àèìòù]|\b(che|chi|non|sono|ieri|oggi|domani|partita|tempo|risultat\w*)\b/i.test(message);
+    const it = lang === 'it';
     const [news, weather] = await Promise.all([
       first.out.weather ? Promise.resolve('') : newsSearch(q, it),
       first.out.weather ? weatherSearch(first.out.weather) : Promise.resolve(''),
     ]);
     const found = [weather, news].filter(Boolean).join('\n');
     if (found) {
-      const sPrompt = systemPrompt(now, nowIso, agenda, { q, found: found.slice(0, 3500) });
+      const sPrompt = systemPrompt(now, nowIso, agenda, { q, found: found.slice(0, 3500) }, lang);
       for (const model of MODELS) {
         const r = await callGemini(model, key, sPrompt, contents, false);
         if (r.ok) {
