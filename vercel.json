@@ -1,9 +1,5 @@
 {
   "functions": {
     "api/chat.js": { "maxDuration": 30 }
-  },
-  "rewrites": [
-    { "source": "/icons/icon-192.png", "destination": "/api/icon?size=192" },
-    { "source": "/icons/icon-512.png", "destination": "/api/icon?size=512" }
-  ]
+  }
 }

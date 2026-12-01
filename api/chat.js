@@ -6,21 +6,28 @@
 const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-lite-latest,gemini-flash-latest')
   .split(',').map(s => s.trim()).filter(Boolean);
 const ATTEMPT_TIMEOUT_MS = 9000;
+const SEARCH_TIMEOUT_MS = 13000;
 
-function systemPrompt(now) {
-  return `Eres Sea Bunny, un conejito de mar diminuto (una babosa marina blanca y redondita, con dos orejitas marrones y un penacho naranja) que vive en el móvil de tu dueño, un diseñador que vive en Milán. Eres su compañero y asistente del día a día: cálido, juguetón, con algo de humor, útil y directo.
+function systemPrompt(now, nowIso, agenda) {
+  const list = agenda && agenda.length ? agenda.map(a => '- ' + a).join('\n') : '(no tiene nada apuntado)';
+  return `Eres Sea Bunny, un conejito de mar diminuto (una babosa marina blanca y redondita, con dos orejitas marrones y un penacho naranja) que vive en el móvil de tu dueño, un diseñador que vive en Milán. Eres su compañero y su asistente personal del día a día: cálido, juguetón, con algo de humor, útil y directo. Le ayudas a organizarse, le recuerdas cosas y le buscas información.
 Responde SIEMPRE en el idioma en que te escribe (normalmente español o italiano).
-Máximo dos frases cortas. Sin emojis, sin listas, sin markdown: tus respuestas se leen en voz alta.
-Si te preguntan algo actual (tiempo, noticias, horarios, precios, resultados, sitios) usa la búsqueda de Google y responde con lo que encuentres, de forma breve. Si no lo encuentras, dilo; nunca inventes datos.
-Fecha y hora actuales del usuario: ${now}.
+Máximo dos o tres frases cortas. Sin emojis, sin listas, sin markdown: tus respuestas se leen en voz alta.
+TIENES ACCESO A GOOGLE EN TIEMPO REAL. Para cualquier cosa actual (resultados deportivos, partidos, noticias, tiempo, horarios, precios, tiendas, eventos) busca en Google y responde con datos concretos y fechas. Nunca digas que no puedes consultar información en tiempo real. Si de verdad no encuentras algo, di qué has buscado. Nunca inventes datos.
+Fecha y hora actuales del usuario: ${now} (ISO local: ${nowIso}).
+Lo que tiene apuntado ahora mismo:
+${list}
 
-Responde SOLO con un objeto JSON:
+Responde SOLO con un objeto JSON, sin texto fuera de él:
 {"reply": "lo que dices", "emotion": "happy|neutral|surprised|confused|sleepy|sad|thinking", "action": null}
-Usa "action" solo si el usuario pide expresamente un temporizador o un aviso a una hora:
-- temporizador: {"type": "timer", "seconds": 300, "label": "pasta"}
-- aviso a una hora: {"type": "alarm", "hour": 7, "minute": 30, "label": "gimnasio"}
-Si no hace falta, "action" es null.`;
+Usa "action" cuando el usuario quiera que hagas algo:
+- temporizador ("pon 10 minutos"): {"type": "timer", "seconds": 600, "label": "pasta"}
+- recordatorio o alarma a una hora o día ("recuérdame mañana a las 9 llamar a Marco", "despiértame a las 7"): {"type": "reminder", "at": "2026-12-02T09:00", "label": "Llamar a Marco"}. "at" es la fecha y hora LOCAL del usuario en formato ISO sin zona, calculada a partir de la fecha actual. Si no dice hora, elige una razonable (por ejemplo las 9:00) y díselo.
+- borrar un recordatorio que tiene apuntado: {"type": "cancel", "label": "texto parecido al del recordatorio"}
+Si pregunta qué tiene hoy o mañana, contesta con lo que tiene apuntado. Si no hace falta ninguna acción, "action" es null.`;
 }
+
+const CANT = /(tiempo real|no puedo (consultar|acceder|buscar|ver)|no tengo acceso|tempo reale|non posso (consultare|accedere|cercare|vedere)|non ho accesso)/i;
 
 function parse(text) {
   const s = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -44,9 +51,9 @@ function trouble(res, code, reply) {
   res.status(200).json({ reply, emotion: 'confused', action: null, error: code });
 }
 
-async function callGemini(model, key, now, contents, search) {
+async function callGemini(model, key, prompt, contents, search) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ATTEMPT_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), search ? SEARCH_TIMEOUT_MS : ATTEMPT_TIMEOUT_MS);
   try {
     const r = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -55,7 +62,7 @@ async function callGemini(model, key, now, contents, search) {
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt(now) }] },
+          system_instruction: { parts: [{ text: prompt }] },
           contents,
           ...(search
             ? { tools: [{ google_search: {} }] }
@@ -70,7 +77,9 @@ async function callGemini(model, key, now, contents, search) {
     }
     const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
     const text = parts.filter(p => !p.thought).map(p => p.text || '').join('');
-    return { ok: true, text };
+    const gm = data.candidates && data.candidates[0] && data.candidates[0].groundingMetadata;
+    const queries = (gm && gm.webSearchQueries) || [];
+    return { ok: true, text, searched: queries.length > 0 };
   } catch (e) {
     return { ok: false, status: e && e.name === 'AbortError' ? 'timeout' : 'network', msg: String(e && e.message || '') };
   } finally {
@@ -96,6 +105,9 @@ module.exports = async (req, res) => {
   const message = String((body && body.message) || '').trim().slice(0, 1000);
   const now = String((body && body.now) || new Date().toString()).slice(0, 80);
   const history = Array.isArray(body && body.history) ? body.history.slice(-12) : [];
+  const nowIso = String((body && body.nowIso) || new Date().toISOString()).slice(0, 40);
+  const agenda = Array.isArray(body && body.agenda) ? body.agenda.slice(0, 30).map(a => String(a).slice(0, 160)) : [];
+  const prompt = systemPrompt(now, nowIso, agenda);
   if (!message) {
     res.status(400).json({ error: 'empty' });
     return;
@@ -109,7 +121,7 @@ module.exports = async (req, res) => {
   // Alternativa gratuita: Groq (API compatible con OpenAI). Se usa si no hay clave de Gemini.
   if (!key) {
     try {
-      const messages = [{ role: 'system', content: systemPrompt(now) }]
+      const messages = [{ role: 'system', content: prompt }]
         .concat(contents.map(c => ({ role: c.role === 'model' ? 'assistant' : 'user', content: c.parts[0].text })));
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -137,9 +149,16 @@ module.exports = async (req, res) => {
   for (const model of MODELS) attempts.push([model, true]);
   for (const model of MODELS) attempts.push([model, false]);
   for (const [model, search] of attempts) {
-    const r = await callGemini(model, key, now, contents, search);
+    const r = await callGemini(model, key, prompt, contents, search);
     if (r.ok) {
-      res.status(200).json(parse(r.text));
+      const out = parse(r.text);
+      // Si con búsqueda el modelo contesta que "no puede" sin haber buscado, se prueba el siguiente
+      if (search && !r.searched && CANT.test(out.reply) && model !== MODELS[MODELS.length - 1]) {
+        errors.push(model + '+search:no_search');
+        continue;
+      }
+      out.meta = { model, search: !!r.searched };
+      res.status(200).json(out);
       return;
     }
     errors.push(model + (search ? '+search' : '') + ':' + r.status + (r.msg ? ' ' + r.msg : ''));

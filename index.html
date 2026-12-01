@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Sea Bunny</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preload" as="image" href="/parts/body.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -130,6 +130,17 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
 .primary{background:var(--ink);color:var(--cocoa);border-radius:22px;padding:11px 22px;font-weight:800;min-height:48px}
 @media (prefers-reduced-motion:reduce){.sheet,.bubble,.talk,.scrim{transition:none}}
 @media (min-height:760px){.caption{font-size:16px}}
+.ibtn{position:relative}
+.badge{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--coral);color:var(--cocoa);font-size:12px;font-weight:800;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.top:has(.timer) .mark{display:none}
+.top:has(.timer) .timers{position:static;transform:none;margin-right:auto;justify-content:flex-start;max-width:none}
+.item{display:flex;align-items:center;gap:12px;padding:10px 6px 10px 14px;border-radius:18px;background:rgba(255,255,255,.06);margin:6px 0}
+.item time{font-weight:800;color:var(--coral);font-variant-numeric:tabular-nums;flex:none}
+.item span{flex:1;font-weight:700;overflow-wrap:anywhere}
+.ibtn.small{width:40px;height:40px;background:none;border:0}
+.ibtn.small svg{width:16px;height:16px}
+.sheet-foot.notify{flex-direction:column;align-items:center;gap:10px;text-align:center}
+.sheet-foot.notify .hint{max-width:34ch;margin:0}
 </style>
 </head>
 <body data-tod="day">
@@ -138,6 +149,10 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
 <header class="top">
   <span class="mark">Sea Bunny</span>
   <div class="timers" id="timers"></div>
+  <button class="ibtn" id="dayBtn" aria-label="Tu día: recordatorios">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+    <span class="badge" id="dayCount" hidden>0</span>
+  </button>
   <button class="ibtn" id="settingsBtn" aria-label="Ajustes">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
   </button>
@@ -146,7 +161,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
 <main class="stage" id="stage">
   <p class="sr" id="status" aria-live="polite">tranquilo</p>
   <div class="bubble-slot"><div class="bubble hide" id="bubble" aria-live="polite"></div></div>
-  <svg id="bunny" viewBox="0 0 400 360" role="img" aria-label="Sea Bunny. Mantén pulsado para hablarle.">
+  <svg id="bunny" viewBox="0 0 400 360" role="img" aria-label="Sea Bunny. Tócalo para hacerle mimos.">
     <defs>
       <radialGradient id="gRock" cx="0.45" cy="0.2" r="0.9"><stop offset="0" stop-color="#3B4A55"/><stop offset="1" stop-color="#16222B"/></radialGradient>
       <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
@@ -188,11 +203,13 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
     </g>
     <g id="fx"></g>
   </svg>
-  <p class="caption" id="caption">Tócalo para mimarlo</p>
+  <p class="caption" id="caption">Toca el botón para hablarle</p>
 </main>
 
 <div class="chips" id="chips">
   <button class="chip">¿Qué tiempo hace hoy en Milán?</button>
+  <button class="chip">Recuérdame en una hora beber agua</button>
+  <button class="chip">¿Cómo quedó el último partido del Real Madrid?</button>
   <button class="chip">Pon un temporizador de 10 minutos</button>
   <button class="chip">Dame una idea para cenar</button>
   <button class="chip">Cuéntame algo curioso del mar</button>
@@ -202,9 +219,9 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   <button class="ibtn" id="kbBtn" aria-label="Escribir en vez de hablar">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></svg>
   </button>
-  <button class="talk" id="talk">
+  <button class="talk" id="talk" aria-pressed="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-    <span id="talkLabel">Mantén para hablar</span>
+    <span id="talkLabel">Toca para hablar</span>
   </button>
   <button class="ibtn" id="chatBtn" aria-label="Ver la conversación">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>
@@ -230,6 +247,13 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   <div class="sheet-foot"><button class="link" id="clearHist">Borrar la conversación</button></div>
 </section>
 
+<section class="sheet" id="daySheet" role="dialog" aria-modal="true" aria-labelledby="dayTitle" aria-hidden="true">
+  <div class="sheet-head"><h2 id="dayTitle">Tu día</h2>
+    <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body" id="agenda"></div>
+  <div class="sheet-foot notify"><p class="hint" id="notifyHint"></p><button class="primary" id="notifyBtn" hidden>Activar avisos</button></div>
+</section>
+
 <section class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
   <div class="sheet-head"><h2 id="setTitle">Ajustes</h2>
     <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -247,7 +271,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   </div>
 </section>
 
-<script src="/app.js?v=4"></script>
+<script src="/app.js?v=5"></script>
 <script src="/install.js"></script>
 </body>
 </html>

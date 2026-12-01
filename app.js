@@ -392,7 +392,7 @@
     caption.textContent = text;
     caption.classList.toggle('you', you);
   }
-  const HINT = () => (SR ? 'Tócalo para mimarlo, mantenlo para hablar' : 'Toca el teclado para escribirle');
+  const HINT = () => (SR ? 'Toca el botón para hablarle' : 'Toca el teclado para escribirle');
 
   // ---------- Reposo según hora y batería ----------
   let battery = null;
@@ -527,6 +527,8 @@
         body: JSON.stringify({
           message: text,
           now: new Date().toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          nowIso: (() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); })(),
+          agenda: agendaForAI(),
           history: history.slice(-12).map(h => ({ role: h.role, text: h.text })),
         }),
       });
@@ -551,138 +553,226 @@
     }
   }
 
-  // ---------- Temporizadores ----------
-  let timers = store.get('sb_timers', []).filter(t => t.end > Date.now());
+  // ---------- Agenda: temporizadores y recordatorios ----------
+  // Todo vive en el móvil (localStorage). Un temporizador es un recordatorio con kind 'timer'.
+  let items = store.get('sb_items', null);
+  if (!items) {
+    items = store.get('sb_timers', []).map(t => ({ id: t.id, at: t.end, label: t.label, kind: 'timer' }));
+    store.set('sb_items', items);
+  }
+  items = items.filter(t => t.at > Date.now() - 6 * 3600e3);
   const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  function saveTimers() { store.set('sb_timers', timers); renderTimers(); }
+  const pending = () => items.filter(t => !t.done).sort((a, b) => a.at - b.at);
+  function saveItems() { store.set('sb_items', items); renderTimers(); renderAgenda(); }
   function fmt(ms) {
     const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0');
   }
+  function whenText(at) {
+    const d = new Date(at), now = new Date();
+    const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const diff = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - day0) / 864e5);
+    const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    if (diff === 0) return 'hoy ' + hm;
+    if (diff === 1) return 'mañana ' + hm;
+    if (diff > 1 && diff < 7) return d.toLocaleDateString('es-ES', { weekday: 'long' }) + ' ' + hm;
+    return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' + hm;
+  }
+  // Para la IA: lo que tiene apuntado, con fecha legible
+  const agendaForAI = () => pending().slice(0, 30).map(t => (t.kind === 'timer' ? 'temporizador ' : '') + '"' + t.label + '" ' + whenText(t.at));
+
   function renderTimers() {
     const box = $('timers');
     box.textContent = '';
-    for (const t of timers) {
+    // Arriba solo los temporizadores en marcha y lo que suena en la próxima hora
+    for (const t of pending().filter(t => t.kind === 'timer' || t.at - Date.now() < 3600e3).slice(0, 2)) {
       const row = document.createElement('div'); row.className = 'timer';
       const name = document.createElement('span'); name.textContent = t.label;
-      const left = document.createElement('b'); left.dataset.id = t.id; left.textContent = fmt(t.end - Date.now());
+      const left = document.createElement('b'); left.dataset.id = t.id; left.textContent = fmt(t.at - Date.now());
       const x = document.createElement('button'); x.type = 'button'; x.innerHTML = X_ICON; x.setAttribute('aria-label', 'Quitar ' + t.label);
-      x.onclick = () => { timers = timers.filter(o => o.id !== t.id); saveTimers(); };
+      x.onclick = () => { items = items.filter(o => o.id !== t.id); saveItems(); };
       row.append(name, left, x); box.append(row);
     }
+    const n = pending().length;
+    const badge = $('dayCount');
+    badge.textContent = n; badge.hidden = !n;
   }
+  function renderAgenda() {
+    const box = $('agenda');
+    if (!box) return;
+    box.textContent = '';
+    const list = pending();
+    if (!list.length) {
+      const p = document.createElement('p'); p.className = 'empty';
+      p.textContent = 'No tienes nada apuntado. Dile a Sea Bunny, por ejemplo: «Recuérdame mañana a las 9 llamar a Marco».';
+      box.append(p);
+    }
+    let lastDay = '';
+    for (const t of list) {
+      const d = new Date(t.at);
+      const day = whenText(t.at).replace(/ \d.*$/, '');
+      if (day !== lastDay) { const s = document.createElement('p'); s.className = 'day'; s.textContent = day; box.append(s); lastDay = day; }
+      const row = document.createElement('div'); row.className = 'item';
+      const tm = document.createElement('time'); tm.textContent = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const name = document.createElement('span'); name.textContent = (t.kind === 'timer' ? 'Temporizador · ' : '') + t.label;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'ibtn small'; x.innerHTML = X_ICON; x.setAttribute('aria-label', 'Borrar ' + t.label);
+      x.onclick = () => { items = items.filter(o => o.id !== t.id); saveItems(); };
+      row.append(tm, name, x); box.append(row);
+    }
+    paintNotify();
+  }
+
+  // Avisos del sistema (solo mientras el móvil mantiene viva la app)
+  function paintNotify() {
+    const b = $('notifyBtn'), hint = $('notifyHint');
+    if (!b) return;
+    const ok = 'Notification' in window;
+    const perm = ok ? Notification.permission : 'unsupported';
+    b.hidden = perm === 'granted' || perm === 'unsupported';
+    hint.textContent = perm === 'granted' ? 'Los avisos están activados.'
+      : perm === 'denied' ? 'Los avisos están bloqueados. Actívalos en los ajustes del navegador para esta web.'
+      : perm === 'unsupported' ? 'Este navegador no permite avisos.'
+      : 'Activa los avisos para que Sea Bunny te llame aunque estés en otra app.';
+  }
+  async function askNotify() {
+    if (!('Notification' in window) || Notification.permission !== 'default') return paintNotify();
+    try { await Notification.requestPermission(); } catch {}
+    paintNotify();
+  }
+  async function notify(title, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const opts = { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', vibrate: [200, 100, 200], tag: 'sb-' + Date.now(), requireInteraction: true };
+      if (reg) reg.showNotification(title, opts); else new Notification(title, opts);
+    } catch {}
+  }
+
   function doAction(a) {
     if (!a || typeof a !== 'object') return false;
-    let secs = 0;
-    if (a.type === 'timer' && Number(a.seconds) > 0) secs = Math.min(Number(a.seconds), 86400);
+    let at = 0, kind = 'reminder';
+    if (a.type === 'timer' && Number(a.seconds) > 0) { at = Date.now() + Math.min(Number(a.seconds), 86400) * 1000; kind = 'timer'; }
     else if (a.type === 'alarm' && Number.isFinite(Number(a.hour))) {
       const d = new Date(); d.setHours(Number(a.hour), Number(a.minute) || 0, 0, 0);
       if (d <= new Date()) d.setDate(d.getDate() + 1);
-      secs = (d - new Date()) / 1000;
+      at = d.getTime();
+    } else if (a.type === 'reminder' && a.at) {
+      const m = String(a.at).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})/);
+      if (m) at = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+      if (at && at < Date.now() - 60e3) at += 864e5; // si cae en el pasado, al día siguiente
+    } else if (a.type === 'cancel' && a.label) {
+      const q = String(a.label).toLowerCase();
+      const hit = pending().find(t => t.label.toLowerCase().includes(q) || q.includes(t.label.toLowerCase()));
+      if (hit) { items = items.filter(o => o.id !== hit.id); saveItems(); return true; }
+      return false;
     }
-    if (!secs) return false;
-    timers.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), end: Date.now() + secs * 1000, label: String(a.label || 'Sea Bunny').slice(0, 40) });
-    saveTimers();
+    if (!at) return false;
+    items.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), at, label: String(a.label || 'Sea Bunny').slice(0, 80), kind });
+    saveItems();
+    if (kind === 'reminder') askNotify();
     return true;
   }
   setInterval(() => {
     const now = Date.now();
-    const due = timers.filter(t => t.end <= now);
+    const due = items.filter(t => !t.done && t.at <= now);
     if (due.length) {
-      timers = timers.filter(t => t.end > now);
-      saveTimers();
-      const line = '¡Tiempo! ' + due.map(t => t.label).join(', ') + '.';
+      items = items.filter(t => !due.includes(t));
+      saveItems();
+      const line = (due.some(t => t.kind === 'timer') ? '¡Tiempo! ' : '¡Te recuerdo! ') + due.map(t => t.label).join(', ') + '.';
       addHistory('model', line);
-      try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
+      try { navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 300]); } catch {}
+      if (document.hidden) notify('Sea Bunny', line);
       setMood('reminder'); sea.burst(8);
       chirp(6, 1.2);
       setTimeout(() => speak(line, 'reminder'), 500);
     }
     for (const b of document.querySelectorAll('.timer b')) {
-      const t = timers.find(x => x.id === b.dataset.id);
-      if (t) b.textContent = fmt(t.end - now);
+      const t = items.find(x => x.id === b.dataset.id);
+      if (t) b.textContent = fmt(t.at - now);
     }
   }, 500);
 
-  // ---------- Mantener pulsado para hablar ----------
+  // ---------- Hablar: toca para hablar, vuelve a tocar para enviar ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, heard = '', holdTimer = null, holding = false, holdStartedAt = 0;
-
+  let rec = null, heard = '', interim = '', sendOnEnd = true;
+  const MIC_ERRORS = {
+    'not-allowed': 'No tengo permiso para el micrófono. Toca el candado junto a la dirección y permite el micrófono.',
+    'service-not-allowed': 'Tu navegador no me deja usar su reconocimiento de voz. Prueba con Chrome.',
+    'audio-capture': 'No encuentro ningún micrófono. ¿Lo está usando otra app?',
+    'network': 'Para entenderte necesito internet y ahora no llego. Prueba otra vez.',
+    'language-not-supported': 'Tu móvil no reconoce ese idioma. Cámbialo en Ajustes.',
+  };
+  function setTalkUi(on) {
+    talkBtn.classList.toggle('holding', on);
+    talkBtn.setAttribute('aria-pressed', on);
+    talkLabel.textContent = on ? 'Te escucho · toca para enviar' : 'Toca para hablar';
+  }
   function startListening() {
-    if (!SR) { openTyper('Este navegador no me deja oírte. Escríbeme aquí.'); return; }
+    if (!SR) { openTyper('Este navegador no me deja oírte. Escríbeme aquí, o abre la app en Chrome.'); return; }
     if (busy || listening) return;
     try { speechSynthesis.cancel(); } catch {}
-    heard = '';
-    rec = new SR();
-    rec.lang = settings.lang;
-    rec.interimResults = true;
-    rec.continuous = true;
+    heard = ''; interim = ''; sendOnEnd = true;
+    try {
+      rec = new SR();
+      rec.lang = settings.lang;
+      rec.interimResults = true;
+      rec.continuous = false;   // en Android, continuous da resultados duplicados y se corta
+      rec.maxAlternatives = 1;
+    } catch { openTyper('No he podido encender el micrófono. Escríbeme aquí.'); return; }
     rec.onstart = () => {
       listening = true;
-      talkBtn.classList.add('holding');
-      talkLabel.textContent = 'Suelta para enviar';
+      setTalkUi(true);
       setMood('listening'); bubble.classList.add('hide');
       setCaption('Te escucho…');
       S.squash.v += .05;
     };
     rec.onresult = e => {
       let fin = '', tmp = '';
-      for (const r of e.results) (r.isFinal ? (fin += r[0].transcript) : (tmp += r[0].transcript));
-      heard = fin;
-      const live = (fin + ' ' + tmp).trim();
+      for (let i = 0; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript;
+      }
+      if (fin) heard = fin;
+      interim = tmp;
+      const live = (heard + ' ' + interim).trim();
       if (live) setCaption(live, true);
     };
     rec.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        showBubble('Necesito permiso para usar el micrófono. Actívalo en el candado de la barra de direcciones.');
-        setMood('confused'); hideBubbleLater(8000); rest(6000);
+      const msg = MIC_ERRORS[e.error];
+      if (msg) {
+        sendOnEnd = false;
+        showBubble(msg); setMood('confused'); hideBubbleLater(9000); rest(6000);
       }
     };
     rec.onend = () => {
-      const wasListening = listening;
+      const was = listening;
       listening = false;
-      talkBtn.classList.remove('holding');
-      talkLabel.textContent = 'Mantén para hablar';
-      const text = (heard || (caption.classList.contains('you') ? caption.textContent : '')).trim();
-      if (wasListening && text) ask(text);
-      else if (wasListening) { setCaption('No te he oído. Mantén pulsado mientras hablas.'); setMood(resting()); }
+      setTalkUi(false);
+      const text = (heard || interim).trim();
+      if (text && sendOnEnd) ask(text);
+      else if (was && sendOnEnd) { setCaption('No te he oído. Toca y habla cerca del móvil.'); setMood(resting()); }
     };
-    try { rec.start(); } catch { listening = false; }
+    try { rec.start(); }
+    catch { listening = false; setTalkUi(false); }
   }
-  function stopListening() {
-    if (rec && listening) { try { rec.stop(); } catch {} }
+  function stopListening(send = true) {
+    sendOnEnd = send;
+    if (rec) { try { rec.stop(); } catch {} }
   }
-  function pressStart(e, isCreature) {
-    if (e.button !== undefined && e.button !== 0) return;
+  // El reconocimiento se arranca directamente dentro del toque (gesto del usuario):
+  // así Android pide el permiso y no lo bloquea.
+  talkBtn.addEventListener('click', () => {
     unlockAudio();
-    holding = true; holdStartedAt = performance.now();
-    if (isCreature) { S.squash.v += .07; pokePointer(e); }
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => { if (holding) startListening(); }, isCreature ? 260 : 120);
-  }
-  function pressEnd(isCreature) {
-    if (!holding) return;
-    holding = false;
-    clearTimeout(holdTimer);
-    if (listening) { stopListening(); return; }
-    if (performance.now() - holdStartedAt < 260) {
-      if (isCreature) pet();
-      else { setCaption(SR ? 'Mantén pulsado el botón mientras hablas' : HINT()); if (!SR) openTyper(); }
-    }
-  }
-  talkBtn.addEventListener('pointerdown', e => { talkBtn.setPointerCapture && talkBtn.setPointerCapture(e.pointerId); pressStart(e, false); });
-  talkBtn.addEventListener('pointerup', () => pressEnd(false));
-  talkBtn.addEventListener('pointercancel', () => pressEnd(false));
-  talkBtn.addEventListener('contextmenu', e => e.preventDefault());
-  talkBtn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); pressStart(e, false); clearTimeout(holdTimer); startListening(); } });
-  talkBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); holding = false; stopListening(); } });
+    if (listening) stopListening(true);
+    else startListening();
+  });
 
-  svg.addEventListener('pointerdown', e => { svg.setPointerCapture && svg.setPointerCapture(e.pointerId); pressStart(e, true); });
-  svg.addEventListener('pointerup', () => pressEnd(true));
-  svg.addEventListener('pointercancel', () => pressEnd(true));
+  // ---------- Mimos: tocar a Sea Bunny ----------
+  svg.addEventListener('pointerdown', e => { unlockAudio(); S.squash.v += .07; pokePointer(e); });
+  svg.addEventListener('click', () => pet());
   svg.addEventListener('contextmenu', e => e.preventDefault());
+  let holding = false;
 
-  // Mimos: tocar a Sea Bunny
   let taps = [];
   function pokePointer(e) {
     const ctm = svg.getScreenCTM();
@@ -761,6 +851,7 @@
     lastFocus = document.activeElement;
     if (id === 'historySheet') renderHistory();
     if (id === 'settingsSheet') paintSettings();
+    if (id === 'daySheet') renderAgenda();
     scrim.hidden = false;
     requestAnimationFrame(() => { scrim.classList.add('on'); sh.classList.add('open'); });
     sh.setAttribute('aria-hidden', 'false');
@@ -779,6 +870,8 @@
     lastFocus && lastFocus.focus && lastFocus.focus();
   }
   $('chatBtn').addEventListener('click', () => openSheet('historySheet'));
+  $('dayBtn').addEventListener('click', () => openSheet('daySheet'));
+  $('notifyBtn').addEventListener('click', askNotify);
   $('settingsBtn').addEventListener('click', () => { unlockAudio(); openSheet('settingsSheet'); });
   scrim.addEventListener('click', closeSheet);
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
@@ -810,6 +903,7 @@
   if (history.length) $('chips').hidden = true;
   setCaption(HINT());
   renderTimers();
+  renderAgenda();
   setMood(resting());
   requestAnimationFrame(frame);
   sea.start();
@@ -818,8 +912,12 @@
   if (store.get('sb_greeted', '') !== today) {
     store.set('sb_greeted', today);
     const h = new Date().getHours();
-    const hello = h < 6 ? 'Shh… es tardísimo. ¿No puedes dormir?' : h < 13 ? '¡Buenos días! ¿Qué hacemos hoy?' : h < 20 ? '¡Hola! ¿Qué tal va el día?' : '¡Buenas noches! ¿Cómo ha ido el día?';
-    setTimeout(() => { showBubble(hello, 1200); hideBubbleLater(6000); }, 700);
+    const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
+    const todays = pending().filter(t => t.at <= endOfDay.getTime());
+    const plan = todays.length === 1 ? ' Hoy tienes: ' + todays[0].label + ', ' + whenText(todays[0].at).replace('hoy ', 'a las ') + '.'
+      : todays.length > 1 ? ' Hoy tienes ' + todays.length + ' cosas apuntadas; la primera, ' + todays[0].label + '.' : '';
+    const hello = (h < 6 ? 'Shh… es tardísimo. ¿No puedes dormir?' : h < 13 ? '¡Buenos días!' + (plan ? '' : ' ¿Qué hacemos hoy?') : h < 20 ? '¡Hola!' + (plan ? '' : ' ¿Qué tal va el día?') : '¡Buenas noches! ¿Cómo ha ido el día?') + (h >= 6 && h < 20 ? plan : '');
+    setTimeout(() => { showBubble(hello, 1600); hideBubbleLater(8000); }, 700);
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
