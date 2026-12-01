@@ -1,5 +1,5 @@
 // Service worker mínimo: guarda la app para que abra rápido y se pueda instalar.
-const CACHE = 'seabunny-v17';
+const CACHE = 'seabunny-v18';
 const ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icons/sb-192.png'];
 
 self.addEventListener('install', e => {

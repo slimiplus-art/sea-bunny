@@ -392,7 +392,7 @@
       return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height * .8, w: r.width };
     }
     function burst(n) {
-      if (reduced) return;
+      if (reduced || !cv.offsetParent) return;
       const o = origin();
       for (let i = 0; i < n; i++) bubbles.push({ x: o.x + (Math.random() - .5) * o.w * .5, y: o.y - Math.random() * 30, r: 2 + Math.random() * 5, v: .5 + Math.random() * .8, ph: Math.random() * 6.28, life: 1 });
     }
@@ -465,7 +465,7 @@
     caption.textContent = text;
     caption.classList.toggle('you', you);
   }
-  const HINT = () => 'Acarícialo con el dedo';
+  const HINT = () => '';
 
   // ---------- Reposo según hora y batería ----------
   let battery = null;
@@ -636,7 +636,7 @@
   items = items.filter(t => t.at > Date.now() - 6 * 3600e3);
   const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const pending = () => items.filter(t => !t.done).sort((a, b) => a.at - b.at);
-  function saveItems() { store.set('sb_items', items); renderTimers(); renderAgenda(); }
+  function saveItems() { store.set('sb_items', items); renderTimers(); renderAgenda(); try { renderCards(); } catch {} }
   function fmt(ms) {
     const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0');
@@ -815,7 +815,7 @@
   function setTalkUi(on) {
     talkBtn.classList.toggle('holding', on);
     talkBtn.setAttribute('aria-pressed', on);
-    talkLabel.textContent = on ? 'Te escucho · toca para enviar' : 'Toca para hablar';
+    talkLabel.textContent = on ? 'Enviar' : 'Hablar';
   }
   function startListening() {
     if (!SR) { openTyper('Este navegador no me deja oírte. Escríbeme aquí, o abre la app en Chrome.'); return; }
@@ -1128,11 +1128,20 @@
     wear(Object.values(o));
     outfit = o;
   }
+  const WX_ICONS = {
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15z"/><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg>',
+  };
   function paintMoodLine() {
+    const dl = $('dateLine');
+    if (dl) { const t = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); dl.textContent = t.charAt(0).toUpperCase() + t.slice(1); }
     if (!moodLine) return;
-    const bits = [MOODS[mood] ? MOODS[mood].label : ''];
-    if (wx) bits.push(wx.t + '°' + (isRain(wx.code) ? ' y lluvia' : isSnow(wx.code) ? ' y nieve' : isSunny(wx.code) && wx.day ? ' y sol' : ''));
-    moodLine.textContent = bits.filter(Boolean).join(' · ');
+    if (!wx) { moodLine.textContent = 'Milán'; return; }
+    const ic = isRain(wx.code) || isSnow(wx.code) ? 'rain' : !wx.day ? 'moon' : isSunny(wx.code) ? 'sun' : 'cloud';
+    moodLine.innerHTML = WX_ICONS[ic];
+    moodLine.append(document.createTextNode(wx.t + '° · Milán'));
   }
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -1224,18 +1233,37 @@
     if (!c.data.items || !c.data.items.length) return 'Hoy no he encontrado nada nuevo';
     return c.data.headline || c.data.items[0].title;
   }
+  // "Hoy": una lista, no tarjetas. Primero lo que caduca hoy, luego rutinas y guardados.
+  const KIND_META = { news: 'Noticias', topic: 'Rutina', note: 'Guardado' };
   function renderCards() {
     const box = $('cards');
+    if (!box) return;
     box.textContent = '';
-    for (const c of cards) {
+    const rows = [];
+    const news = cards.find(c => c.kind === 'news');
+    if (news) rows.push({ card: news });
+    const end = new Date(); end.setHours(23, 59, 59, 999); end.setDate(end.getDate() + 1);
+    for (const t of pending().filter(t => t.at <= end.getTime()).slice(0, 2)) rows.push({ item: t });
+    for (const c of cards) if (c !== news) rows.push({ card: c });
+    for (const r of rows.slice(0, 5)) {
+      const li = document.createElement('li');
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'card' + (c.seen ? '' : ' unread') + (c.loading ? ' loading' : '');
-      b.dataset.kind = c.kind; b.setAttribute('role', 'listitem');
-      b.innerHTML = '<span class="card-ico">' + ICONS[c.kind] + '</span><span class="card-t"></span><span class="card-p"></span>';
-      b.querySelector('.card-t').textContent = c.title;
-      b.querySelector('.card-p').textContent = cardPreview(c);
-      b.onclick = () => openCard(c.id);
-      box.append(b);
+      b.type = 'button'; b.className = 'row';
+      const t = document.createElement('span'), m = document.createElement('span');
+      m.className = 'meta';
+      if (r.card) {
+        const c = r.card;
+        if (c.loading) b.classList.add('loading');
+        t.textContent = c.kind === 'news' ? (c.data && c.data.items && c.data.items[0] ? c.data.items[0].title : 'Noticias del día') : c.title;
+        if (!c.seen) { const dot = document.createElement('i'); dot.setAttribute('aria-label', 'nuevo'); m.append(dot); }
+        m.append(document.createTextNode(c.loading ? 'Preparando…' : KIND_META[c.kind]));
+        b.onclick = () => openCard(c.id);
+      } else {
+        t.textContent = r.item.label;
+        m.textContent = whenText(r.item.at).replace(/^hoy /, '');
+        b.onclick = () => openSheet('daySheet');
+      }
+      b.append(t, m); li.append(b); box.append(li);
     }
   }
   async function refreshCard(c, force) {
@@ -1411,7 +1439,6 @@
   dressUp();
   setMood(resting());
   requestAnimationFrame(frame);
-  sea.start();
   fetchWeather();
   setInterval(() => { fetchWeather(); dressUp(); }, 10 * 60e3);
   // Al abrir la app te dice algo según el momento (el resumen del día, una vez por la mañana)
@@ -1425,9 +1452,12 @@
       if (todays.length === 1) line = '¡Buenos días! Hoy tienes: ' + todays[0].label + ', ' + whenText(todays[0].at).replace('hoy ', 'a las ') + '.';
       else if (todays.length > 1) line = '¡Buenos días! Hoy tienes ' + todays.length + ' cosas apuntadas; la primera, ' + todays[0].label + '.';
     }
-    line = line || lineForNow();
+    line = line || lineForNow() || (() => {
+      const h = new Date().getHours();
+      return h < 6 ? 'Shh… estaba durmiendo.' : h < 13 ? 'Buenos días.' : h < 20 ? 'Aquí estoy, cuando quieras.' : 'Buenas noches.';
+    })();
     store.set('sb_seen', Date.now());
-    if (line) setTimeout(() => { if (!busy && !petting) { showBubble(line, 1600); hideBubbleLater(8000); } }, 900);
+    if (line) setTimeout(() => { if (!busy && !petting) { showBubble(line, 1400); hideBubbleLater(12000); } }, 500);
   }
   greet();
   setTimeout(refreshDue, 1500);
