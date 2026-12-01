@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#071626">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Sea Bunny</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="preload" as="image" href="/parts/body.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tierno, cercano, un amigo que vive contigo.
+   IDEA: un rincón de mar en el bolsillo; el agua cambia con la hora del día.
+   PICTURE: Sea Bunny sobre su roca, en el centro; habla en un bocadillo sobre su cabeza.
+   COLOUR and TYPE: azules de mar profundos + crema + naranja coral; Fredoka (voz) y Nunito (interfaz).
+   LAYOUT: pantalla fija sin scroll: marca y avisos arriba, criatura al centro, dock para hablar abajo. */
+:root{
+  --ink:#FBF3E6; --ink-soft:rgba(251,243,230,.72); --ink-faint:rgba(251,243,230,.14);
+  --coral:#FBAE5C; --coral-hi:#FFC98A; --cocoa:#3A2627; --bubble:#FBF3E6;
+  --sea-top:#0B3A4A; --sea-mid:#0F4D5C; --sea-bot:#06222D; --sheet:#0C2430; --glow:255,214,160;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:dark;
+}
+body[data-tod=dawn] {--sea-top:#2A3557; --sea-mid:#3E5872; --sea-bot:#11273A; --sheet:#1A2840; --glow:255,190,170}
+body[data-tod=day]  {--sea-top:#0D4A5B; --sea-mid:#0F5C69; --sea-bot:#062A35; --sheet:#0C2A34; --glow:255,236,190}
+body[data-tod=dusk] {--sea-top:#2B2148; --sea-mid:#2C3E62; --sea-bot:#0B1D30; --sheet:#1B1D36; --glow:255,170,150}
+body[data-tod=night]{--sea-top:#071A2E; --sea-mid:#0A2338; --sea-bot:#030A14; --sheet:#0A1626; --glow:170,200,255}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;color:var(--ink);background:var(--sea-bot);font:16px/1.5 Nunito,ui-rounded,system-ui,sans-serif;overflow:hidden;
+  display:flex;flex-direction:column;height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  transition:background-color 1.2s ease}
+::selection{background:var(--coral);color:var(--cocoa)}
+input{caret-color:var(--coral)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--coral-hi);outline-offset:3px;border-radius:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#sea{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+body>*:not(#sea){position:relative;z-index:1}
+
+/* Barra superior */
+.top{display:flex;align-items:center;gap:10px;padding:14px 16px 0;min-height:60px}
+.mark{font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:20px;letter-spacing:.2px;margin-right:auto;white-space:nowrap}
+.ibtn{width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--ink);
+  background:rgba(255,255,255,.07);border:1px solid var(--ink-faint);transition:background .2s,transform .2s var(--ease)}
+.ibtn:hover{background:rgba(255,255,255,.12)}
+.ibtn:active{transform:scale(.94)}
+.ibtn svg{width:22px;height:22px}
+.timers{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:56vw}
+.timer{display:flex;align-items:center;gap:6px;background:rgba(3,12,20,.55);border:1px solid var(--ink-faint);border-radius:18px;padding:5px 6px 5px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.timer b{color:var(--coral);font-variant-numeric:tabular-nums}
+.timer button{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--ink-soft)}
+.timer button svg{width:14px;height:14px}
+
+/* Escenario */
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.bubble-slot{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center;padding:8px 6px 0}
+.bubble{position:relative;max-width:min(88vw,360px);background:var(--bubble);color:var(--cocoa);border-radius:24px;padding:14px 18px 15px;
+  font-family:Fredoka,Nunito,sans-serif;font-weight:500;font-size:clamp(17px,4.8vw,20px);line-height:1.32;text-wrap:pretty;
+  box-shadow:0 10px 28px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18);
+  transform-origin:50% 100%;transition:transform .35s var(--ease),opacity .25s ease;max-height:9.8em;overflow:hidden}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-9px;width:20px;height:20px;background:var(--bubble);border-radius:0 0 6px 0;transform:translateX(-50%) rotate(45deg)}
+.bubble.hide{opacity:0;transform:scale(.85) translateY(10px)}
+.bubble.think{font-size:24px;letter-spacing:4px;padding:8px 18px 12px}
+#bunny{width:min(100%,430px);height:auto;aspect-ratio:400/360;max-height:48dvh;overflow:visible;flex:none;cursor:pointer}
+#bunny image{pointer-events:none}
+.caption{min-height:44px;margin:0;padding:2px 22px 0;text-align:center;font-size:15px;font-weight:700;color:var(--ink-soft);max-width:34ch;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.caption.you{color:var(--ink)}
+.caption.you::before{content:"Tú: ";color:var(--coral)}
+
+/* Sugerencias (solo al principio) */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 2px;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--ink-faint);background:rgba(3,12,20,.35);color:var(--ink);border-radius:20px;padding:8px 14px;font-size:14px;font-weight:700;min-height:40px}
+.chip:hover{border-color:var(--ink-soft)}
+
+/* Dock */
+.dock,.typer{display:flex;align-items:center;gap:12px;padding:12px 16px 16px}
+.talk{flex:1;height:64px;border-radius:32px;background:var(--coral);color:var(--cocoa);display:flex;align-items:center;justify-content:center;gap:10px;
+  font-weight:800;font-size:16px;box-shadow:0 8px 22px rgba(0,0,0,.25);transition:transform .25s var(--ease),background .2s,box-shadow .25s;touch-action:none;user-select:none;-webkit-user-select:none}
+.talk svg{width:24px;height:24px;flex:none}
+.talk.holding{transform:scale(1.04);background:var(--coral-hi);box-shadow:0 0 0 8px rgba(251,174,92,.22),0 10px 26px rgba(0,0,0,.3)}
+.talk:disabled{opacity:.55;cursor:default}
+.typer input{flex:1;height:56px;border-radius:28px;border:1px solid var(--ink-faint);background:rgba(3,12,20,.5);color:var(--ink);font:inherit;font-size:16px;padding:0 20px}
+.typer input::placeholder{color:var(--ink-soft)}
+.typer input:focus{outline:2px solid var(--coral);outline-offset:1px}
+.send{width:56px;height:56px;flex:none;border-radius:50%;background:var(--coral);color:var(--cocoa);display:grid;place-items:center}
+.send svg{width:22px;height:22px}
+.send:disabled{opacity:.5}
+[hidden]{display:none!important}
+
+/* Hojas inferiores */
+.scrim{position:fixed;inset:0;z-index:5!important;background:rgba(0,0,0,.22);opacity:0;transition:opacity .3s}
+.scrim.on{opacity:1}
+.sheet{position:fixed!important;left:0;right:0;bottom:0;z-index:6!important;height:min(60dvh,640px);background:var(--sheet);border-radius:28px 28px 0 0;
+  box-shadow:0 -12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .38s var(--ease);
+  padding-bottom:env(safe-area-inset-bottom);max-width:640px;margin:0 auto}
+.sheet.open{transform:none}
+#bunny,.bubble-slot,.caption,.chips{transition:transform .45s var(--ease),opacity .3s ease}
+body.sheeted #bunny{transform:translateY(calc(-1 * min(26dvh,230px))) scale(.6)}
+body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
+@media (prefers-reduced-motion:reduce){#bunny,.bubble-slot,.caption,.chips{transition:none}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px 22px;position:relative}
+.sheet-head::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;border-radius:3px;background:var(--ink-faint);transform:translateX(-50%)}
+.sheet h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:22px;margin:18px 0 6px}
+.sheet-body{flex:1;overflow-y:auto;padding:6px 18px 18px;scrollbar-width:thin;scrollbar-color:var(--ink-faint) transparent}
+.sheet-body::-webkit-scrollbar{width:6px}.sheet-body::-webkit-scrollbar-thumb{background:var(--ink-faint);border-radius:3px}
+.day{font-size:13px;font-weight:800;color:var(--ink-soft);text-align:center;margin:14px 0 6px}
+.msg{max-width:84%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.45;margin:4px 0;width:fit-content}
+.msg.user{margin-left:auto;background:var(--coral);color:var(--cocoa);border-bottom-right-radius:6px}
+.msg.model{background:rgba(255,255,255,.08);border-bottom-left-radius:6px}
+.msg time{display:block;font-size:11px;opacity:.7;margin-top:2px;font-variant-numeric:tabular-nums}
+.empty{margin:40px auto;text-align:center;color:var(--ink-soft);max-width:28ch}
+.sheet-foot{padding:10px 18px 16px;display:flex;justify-content:center}
+.link{color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 10px}
+.field{margin:8px 0 22px}
+.field>span{display:block;font-size:14px;font-weight:800;color:var(--ink-soft);margin-bottom:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--ink-faint);border-radius:18px;padding:9px 16px;min-height:44px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--coral);color:var(--cocoa);border-color:var(--coral)}
+.hint{font-size:14px;color:var(--ink-soft);margin:8px 0 0}
+.primary{background:var(--ink);color:var(--cocoa);border-radius:22px;padding:11px 22px;font-weight:800;min-height:48px}
+@media (prefers-reduced-motion:reduce){.sheet,.bubble,.talk,.scrim{transition:none}}
+@media (min-height:760px){.caption{font-size:16px}}
+</style>
+</head>
+<body data-tod="day">
+<canvas id="sea" aria-hidden="true"></canvas>
+
+<header class="top">
+  <span class="mark">Sea Bunny</span>
+  <div class="timers" id="timers"></div>
+  <button class="ibtn" id="settingsBtn" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+  </button>
+</header>
+
+<main class="stage" id="stage">
+  <p class="sr" id="status" aria-live="polite">tranquilo</p>
+  <div class="bubble-slot"><div class="bubble hide" id="bubble" aria-live="polite"></div></div>
+  <svg id="bunny" viewBox="0 0 400 360" role="img" aria-label="Sea Bunny. Mantén pulsado para hablarle.">
+    <defs>
+      <radialGradient id="gRock" cx="0.45" cy="0.2" r="0.9"><stop offset="0" stop-color="#3B4A55"/><stop offset="1" stop-color="#16222B"/></radialGradient>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+      <clipPath id="mclip"><use href="#mcav"/></clipPath>
+      <linearGradient id="gBell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#E0A21F"/></linearGradient>
+    </defs>
+    <path id="rock" d="M40 352 C46 326 90 316 140 318 C176 314 226 312 262 316 C318 314 360 326 364 352 Z" fill="url(#gRock)"/>
+    <path d="M70 330 C120 322 280 320 332 330" stroke="rgba(255,255,255,.08)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g id="ripples" fill="none" stroke="#FFE3B8" stroke-width="2.5"></g>
+    <ellipse id="glow" cx="200" cy="322" rx="1" ry="1" fill="none"/>
+    <ellipse id="shadow" cx="200" cy="331" rx="118" ry="9" fill="#000" opacity=".45"/>
+    <g id="rig">
+      <g id="plume"><g class="petal"><g transform="rotate(152)"><image href="/parts/plume.webp" x="-88" y="-86" width="128" height="107"/></g></g></g>
+      <g id="earL"><image href="/parts/ear.webp" x="-36" y="-116" width="72" height="128"/></g>
+      <g id="earR"><g transform="scale(-1 1)"><image href="/parts/ear.webp" x="-36" y="-116" width="72" height="128"/></g></g>
+      <image id="body" href="/parts/body.webp" x="62" y="108.5" width="276" height="227.5"/>
+      <g id="face">
+        <ellipse id="blushL" cx="160" cy="250" rx="16" ry="9" fill="#F59AAA" filter="url(#soft)"/>
+        <ellipse id="blushR" cx="276" cy="248" rx="16" ry="9" fill="#F59AAA" filter="url(#soft)"/>
+        <g id="eyes">
+          <g id="eyeL"><g class="open"><ellipse rx="11.5" ry="12.8" fill="#221617"/><ellipse cx="-3.6" cy="-4.6" rx="4" ry="4.6" fill="#fff" opacity=".92"/><circle cx="3.4" cy="4.4" r="1.7" fill="#fff" opacity=".55"/></g>
+            <path class="happy" d="M-12 5 Q0 -12 12 5" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="closed" d="M-12 -3 Q0 10 12 -3" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="half" d="M-12 -2 L12 -2 Q12 12 0 12 Q-12 12 -12 -2 Z" fill="#221617"/></g>
+          <g id="eyeR"><g class="open"><ellipse rx="11.5" ry="12.8" fill="#221617"/><ellipse cx="-3.6" cy="-4.6" rx="4" ry="4.6" fill="#fff" opacity=".92"/><circle cx="3.4" cy="4.4" r="1.7" fill="#fff" opacity=".55"/></g>
+            <path class="happy" d="M-12 5 Q0 -12 12 5" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="closed" d="M-12 -3 Q0 10 12 -3" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path class="half" d="M-12 -2 L12 -2 Q12 12 0 12 Q-12 12 -12 -2 Z" fill="#221617"/></g>
+        </g>
+        <g id="mouth">
+          <path class="m-dash" d="M-4.5 0 L4.5 0" stroke="#4A2A2C" stroke-width="4" stroke-linecap="round"/>
+          <path class="m-smile" d="M-8 -2.5 Q0 7 8 -2.5" stroke="#4A2A2C" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path class="m-frown" d="M-7.5 3.5 Q0 -4.5 7.5 3.5" stroke="#4A2A2C" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path class="m-wavy" d="M-9.5 0.5 Q-4.75 -4.5 0 0.5 T9.5 0.5" stroke="#4A2A2C" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+          <ellipse class="m-open" id="mcav" rx="6" ry="6" fill="#5B2A2F"/>
+          <ellipse class="m-open" cx="0" cy="5" rx="7" ry="4.5" fill="#F08C98" clip-path="url(#mclip)"/>
+        </g>
+      </g>
+    </g>
+    <g id="fx"></g>
+  </svg>
+  <p class="caption" id="caption">Tócalo para mimarlo</p>
+</main>
+
+<div class="chips" id="chips">
+  <button class="chip">¿Qué tiempo hace hoy en Milán?</button>
+  <button class="chip">Pon un temporizador de 10 minutos</button>
+  <button class="chip">Dame una idea para cenar</button>
+  <button class="chip">Cuéntame algo curioso del mar</button>
+</div>
+
+<nav class="dock" id="dock" aria-label="Hablar con Sea Bunny">
+  <button class="ibtn" id="kbBtn" aria-label="Escribir en vez de hablar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></svg>
+  </button>
+  <button class="talk" id="talk">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <span id="talkLabel">Mantén para hablar</span>
+  </button>
+  <button class="ibtn" id="chatBtn" aria-label="Ver la conversación">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/></svg>
+  </button>
+</nav>
+
+<form class="typer" id="form" autocomplete="off" hidden>
+  <button type="button" class="ibtn" id="micBack" aria-label="Volver a hablar con la voz">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <input id="text" placeholder="Escríbele a Sea Bunny…" aria-label="Mensaje para Sea Bunny" enterkeyhint="send">
+  <button type="submit" class="send" id="send" aria-label="Enviar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+</form>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<section class="sheet" id="historySheet" role="dialog" aria-modal="true" aria-labelledby="histTitle" aria-hidden="true">
+  <div class="sheet-head"><h2 id="histTitle">Vuestra conversación</h2>
+    <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body" id="history"></div>
+  <div class="sheet-foot"><button class="link" id="clearHist">Borrar la conversación</button></div>
+</section>
+
+<section class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
+  <div class="sheet-head"><h2 id="setTitle">Ajustes</h2>
+    <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body">
+    <div class="field"><span>Cómo habla Sea Bunny</span>
+      <div class="seg" id="voiceSeg"><button data-v="voice">Con voz</button><button data-v="bunny">Idioma bunny</button><button data-v="off">En silencio</button></div>
+      <p class="hint">"Idioma bunny" son sonidos tiernos, como en Animal Crossing.</p>
+    </div>
+    <div class="field"><span>En qué idioma le hablas</span>
+      <div class="seg" id="langSeg"><button data-l="es-ES">Español</button><button data-l="it-IT">Italiano</button></div>
+    </div>
+    <div class="field"><span>Probar</span>
+      <button class="primary" id="testVoice">Que Sea Bunny me salude</button>
+    </div>
+  </div>
+</section>
+
+<script src="/app.js?v=4"></script>
+<script src="/install.js"></script>
+</body>
+</html>

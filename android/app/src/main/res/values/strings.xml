@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sea Bunny</string>
+    <string name="widget_description">Sea Bunny en tu pantalla de inicio. Tócalo para hablar.</string>
+    <string name="widget_hint">Toca para hablar</string>
+</resources>
