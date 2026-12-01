@@ -30,6 +30,8 @@ Usa "action" cuando el usuario quiera que hagas algo:
 - temporizador ("pon 10 minutos"): {"type": "timer", "seconds": 600, "label": "pasta"}
 - recordatorio o alarma a una hora o día ("recuérdame mañana a las 9 llamar a Marco", "despiértame a las 7"): {"type": "reminder", "at": "2026-12-02T09:00", "label": "Llamar a Marco"}. "at" es la fecha y hora LOCAL del usuario en formato ISO sin zona, calculada a partir de la fecha actual. Si no dice hora, elige una razonable (por ejemplo las 9:00) y díselo.
 - borrar un recordatorio que tiene apuntado: {"type": "cancel", "label": "texto parecido al del recordatorio"}
+- crear una rutina o tarjeta que se actualice sola cada día ("cada día dame las novedades de inteligencia artificial", "prepárame actualizaciones sobre el Real Madrid", "quiero las noticias de Milán cada mañana"): {"type": "routine", "title": "título corto de la tarjeta", "query": "búsqueda para Google News"}. Dile que la tiene arriba, en sus tarjetas.
+- guardar algo interesante para tenerlo a mano ("guárdame esto", "apúntame esta receta", "guarda esa idea"): {"type": "save", "title": "título corto", "text": "el contenido a guardar, completo y útil"}.
 Si pregunta qué tiene hoy o mañana, contesta con lo que tiene apuntado. Si no hace falta ninguna acción, "action" es null.
 IMPORTANTE: el campo "reply" va en ${lang === 'it' ? 'ITALIANO' : 'ESPAÑOL'}.`;
 }

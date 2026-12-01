@@ -142,6 +142,30 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
 .sheet-foot.notify{flex-direction:column;align-items:center;gap:10px;text-align:center}
 .sheet-foot.notify .hint{max-width:34ch;margin:0}
 @media (prefers-reduced-motion:reduce){.sheet,.bubble,.talk,.scrim,.tank,#bunny,.caption,.chips{transition:none}}
+
+/* Tarjetas del agente */
+.cards{display:flex;gap:10px;overflow-x:auto;padding:14px 14px 4px;width:100%;scrollbar-width:none;scroll-snap-type:x proximity;flex:none}
+.cards::-webkit-scrollbar{display:none}
+.cards:empty{display:none}
+.card{flex:none;width:min(68%,250px);scroll-snap-align:start;text-align:left;background:rgba(255,255,255,.9);color:#2A1E1C;border-radius:22px;padding:12px 14px 12px 12px;
+  box-shadow:0 12px 24px -16px rgba(42,30,28,.5),0 1px 2px rgba(42,30,28,.06);display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:1px;align-items:center;transition:transform .2s var(--ease)}
+.card:active{transform:scale(.97)}
+.card-ico{grid-row:span 2;width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:#FFEDE0;color:#B9461F}
+.card[data-kind=topic] .card-ico{background:#E4F3FF;color:#2C6AA6}
+.card[data-kind=note] .card-ico{background:#F1EAFF;color:#6A48B8}
+.card-ico svg{width:20px;height:20px}
+.card-t{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-p{font-size:13px;font-weight:600;color:rgba(42,30,28,.7);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;min-height:2.6em}
+.card.unread .card-t::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:2px}
+.card.loading .card-ico svg{animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brief-head{font-weight:700;color:var(--ink-soft);margin:2px 0 10px}
+.news{display:block;padding:12px 14px;border-radius:18px;background:var(--btn);border:1px solid var(--ink-faint);margin:8px 0;text-decoration:none;color:var(--ink)}
+.news b{display:block;font-size:15.5px;line-height:1.35}
+.news p{margin:4px 0 6px;font-size:14px;color:var(--ink-soft);font-weight:600;line-height:1.45}
+.news small{font-size:12.5px;font-weight:800;color:var(--accent)}
+.note-text{white-space:pre-wrap;font-weight:600;line-height:1.55;font-size:15.5px}
+.card-foot{justify-content:space-between;align-items:center}
 </style>
 </head>
 <body data-tod="day">
@@ -161,6 +185,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   <p class="sr" id="status" aria-live="polite">tranquilo</p>
   <div class="tank" id="tank">
     <canvas id="sea" aria-hidden="true"></canvas>
+    <div class="cards" id="cards" role="list" aria-label="Tus tarjetas"></div>
     <div class="bubble-slot"><div class="bubble hide" id="bubble" aria-live="polite"></div></div>
     <svg id="bunny" viewBox="20 22 360 338" role="img" aria-label="Sea Bunny. Acarícialo con el dedo o tócalo.">
       <defs>
@@ -177,8 +202,8 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
         <g id="accBack"></g>
         <g id="plume"><image href="/parts/plume.webp" x="-74" y="-116" width="148" height="121"/></g>
         <image id="body" href="/parts/body.webp" x="55" y="107" width="290" height="228"/>
-        <g id="earL"><g transform="rotate(24)"><image href="/parts/ear-L.webp" x="-66.3" y="-84.9" width="91.0" height="87.9"/></g><ellipse cx="0" cy="2" rx="19" ry="7.5" fill="#F7E0A4" filter="url(#root)"/></g>
-        <g id="earR"><g transform="rotate(-24)"><image href="/parts/ear-R.webp" x="-24.6" y="-84.9" width="91.0" height="87.9"/></g><ellipse cx="0" cy="2" rx="19" ry="7.5" fill="#F7E0A4" filter="url(#root)"/></g>
+        <g id="earL"><ellipse cx="2" cy="5" rx="16" ry="6" fill="#9A6A2E" opacity=".22" filter="url(#root)"/><g transform="rotate(24)"><image href="/parts/ear-L.webp" x="-66.3" y="-84.9" width="91.0" height="87.9"/></g></g>
+        <g id="earR"><ellipse cx="-2" cy="6" rx="16" ry="6" fill="#9A6A2E" opacity=".22" filter="url(#root)"/><g transform="rotate(-24)"><image href="/parts/ear-R.webp" x="-24.6" y="-84.9" width="91.0" height="87.9"/></g></g>
         <g id="face">
           <image id="blushL" href="/parts/x-blush.webp" x="144" y="234" width="34" height="28"/>
           <image id="blushR" href="/parts/x-blush.webp" x="290" y="232" width="34" height="28"/>
@@ -239,6 +264,13 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   <div class="sheet-foot notify"><p class="hint" id="notifyHint"></p><button class="primary" id="notifyBtn" hidden>Activar avisos</button></div>
 </section>
 
+<section class="sheet" id="cardSheet" role="dialog" aria-modal="true" aria-labelledby="cardTitle" aria-hidden="true">
+  <div class="sheet-head"><h2 id="cardTitle">Tarjeta</h2>
+    <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body" id="cardBody"></div>
+  <div class="sheet-foot card-foot"><button class="link" id="cardDelete">Quitar tarjeta</button><button class="primary" id="cardRefresh">Actualizar ahora</button></div>
+</section>
+
 <section class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
   <div class="sheet-head"><h2 id="setTitle">Ajustes</h2>
     <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -257,7 +289,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   </div>
 </section>
 
-<script src="/app.js?v=15"></script>
+<script src="/app.js?v=16"></script>
 <script src="/install.js"></script>
 </body>
 </html>

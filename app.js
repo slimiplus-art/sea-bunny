@@ -773,6 +773,8 @@
       if (hit) { removeItem(hit.id); return true; }
       return false;
     }
+    if (a.type === 'routine' && (a.query || a.title)) { addRoutine(String(a.title || a.query), String(a.query || a.title)); return true; }
+    if (a.type === 'save' && (a.text || a.title)) { addNote(String(a.title || 'Guardado'), String(a.text || a.title)); return true; }
     if (!at) return false;
     const item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), at, label: String(a.label || 'Sea Bunny').slice(0, 80), kind };
     items.push(item);
@@ -1210,6 +1212,116 @@
   $('form').addEventListener('submit', e => { e.preventDefault(); ask(input.value); });
   $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) ask(b.textContent); });
 
+  // ---------- Tarjetas del agente: rutinas diarias y cosas guardadas ----------
+  // news: noticias del día · topic: novedades de algo que le pediste · note: algo que te guardó
+  const ICONS = {
+    news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/></svg>',
+    topic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/><path d="M12 8v4l2.5 1.5"/></svg>',
+    note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.5L6 20V5a1 1 0 0 1 1-1z"/></svg>',
+  };
+  let cards = store.get('sb_cards', null) || [{ id: 'news', kind: 'news', title: 'Noticias del día', query: '', data: null, at: 0, seen: true }];
+  let openCardId = null;
+  const cardLang = () => (settings.lang || 'es').startsWith('it') ? 'it' : 'es';
+  function saveCards() { store.set('sb_cards', cards.map(c => Object.assign({}, c, { loading: false }))); }
+  function cardPreview(c) {
+    if (c.loading && !c.data) return 'Preparándola…';
+    if (c.kind === 'note') return c.text || '';
+    if (!c.data) return 'Tócala para prepararla';
+    if (!c.data.items || !c.data.items.length) return 'Hoy no he encontrado nada nuevo';
+    return c.data.headline || c.data.items[0].title;
+  }
+  function renderCards() {
+    const box = $('cards');
+    box.textContent = '';
+    for (const c of cards) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'card' + (c.seen ? '' : ' unread') + (c.loading ? ' loading' : '');
+      b.dataset.kind = c.kind; b.setAttribute('role', 'listitem');
+      b.innerHTML = '<span class="card-ico">' + ICONS[c.kind] + '</span><span class="card-t"></span><span class="card-p"></span>';
+      b.querySelector('.card-t').textContent = c.title;
+      b.querySelector('.card-p').textContent = cardPreview(c);
+      b.onclick = () => openCard(c.id);
+      box.append(b);
+    }
+  }
+  async function refreshCard(c, force) {
+    if (c.kind === 'note' || c.loading) return;
+    c.loading = true; renderCards(); if (openCardId === c.id) renderCardDetail();
+    try {
+      const r = await fetch('/api/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: c.kind === 'news' ? 'news' : 'topic', query: c.query, lang: cardLang() }) });
+      const j = await r.json();
+      if (j && Array.isArray(j.items)) { c.data = j; c.at = Date.now(); c.seen = openCardId === c.id; }
+    } catch {}
+    c.loading = false; saveCards(); renderCards();
+    if (openCardId === c.id) renderCardDetail();
+  }
+  // Cada mañana (a partir de las 6) las rutinas se actualizan solas al abrir la app
+  async function refreshDue() {
+    const d = new Date(); const six = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 6).getTime();
+    if (Date.now() < six) return;
+    for (const c of cards) if (c.kind !== 'note' && (c.at || 0) < six) await refreshCard(c);
+  }
+  function addRoutine(title, query) {
+    const c = { id: 'r' + Date.now().toString(36), kind: 'topic', title: title.slice(0, 40), query: query.slice(0, 120), data: null, at: 0, seen: false };
+    cards.splice(1, 0, c); saveCards(); renderCards();
+    refreshCard(c);
+  }
+  function addNote(title, text) {
+    cards.push({ id: 'n' + Date.now().toString(36), kind: 'note', title: title.slice(0, 40), text: text.slice(0, 2000), at: Date.now(), seen: false });
+    saveCards(); renderCards();
+  }
+  function whenAgo(t) {
+    if (!t) return '';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 60) return 'hace ' + Math.max(1, m) + ' min';
+    const h = Math.round(m / 60);
+    return h < 24 ? 'hace ' + h + ' h' : new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  }
+  function renderCardDetail() {
+    const c = cards.find(x => x.id === openCardId);
+    const body = $('cardBody');
+    body.textContent = '';
+    if (!c) return;
+    $('cardTitle').textContent = c.title;
+    $('cardRefresh').hidden = c.kind === 'note';
+    $('cardRefresh').disabled = !!c.loading;
+    $('cardRefresh').textContent = c.loading ? 'Preparando…' : 'Actualizar ahora';
+    if (c.kind === 'note') {
+      const p = document.createElement('p'); p.className = 'note-text'; p.textContent = c.text; body.append(p);
+      const s = document.createElement('p'); s.className = 'hint'; s.textContent = 'Guardado ' + whenAgo(c.at); body.append(s);
+      return;
+    }
+    if (!c.data) {
+      const p = document.createElement('p'); p.className = 'empty';
+      p.textContent = c.loading ? 'Sea Bunny está buscando y resumiendo las noticias…' : 'Todavía no está preparada. Toca «Actualizar ahora».';
+      body.append(p); return;
+    }
+    const head = document.createElement('p'); head.className = 'brief-head';
+    head.textContent = (c.data.headline ? c.data.headline + ' · ' : '') + 'Actualizada ' + whenAgo(c.at);
+    body.append(head);
+    if (!c.data.items.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Hoy no he encontrado nada nuevo sobre esto.'; body.append(p); }
+    for (const it of c.data.items) {
+      const a = document.createElement('a'); a.className = 'news'; a.href = it.url; a.target = '_blank'; a.rel = 'noopener';
+      const b = document.createElement('b'); b.textContent = it.title; a.append(b);
+      if (it.summary) { const p = document.createElement('p'); p.textContent = it.summary; a.append(p); }
+      const sm = document.createElement('small'); sm.textContent = (it.source ? it.source + ' · ' : '') + 'Leer'; a.append(sm);
+      body.append(a);
+    }
+  }
+  function openCard(id) {
+    const c = cards.find(x => x.id === id);
+    if (!c) return;
+    openCardId = id; c.seen = true; saveCards(); renderCards();
+    renderCardDetail();
+    openSheet('cardSheet');
+    if (c.kind !== 'note' && !c.data && !c.loading) refreshCard(c, true);
+  }
+  $('cardRefresh').addEventListener('click', () => { const c = cards.find(x => x.id === openCardId); if (c) refreshCard(c, true); });
+  $('cardDelete').addEventListener('click', () => {
+    cards = cards.filter(x => x.id !== openCardId); openCardId = null; saveCards(); renderCards(); closeSheet();
+  });
+
   // ---------- Historial ----------
   function addHistory(role, text) {
     history.push({ role, text, ts: Date.now() });
@@ -1257,6 +1369,7 @@
   }
   function closeSheet() {
     if (!openSheetEl) return;
+    if (openSheetEl.id === 'cardSheet') openCardId = null;
     const sh = openSheetEl;
     sh.classList.remove('open'); scrim.classList.remove('on');
     sh.setAttribute('aria-hidden', 'true');
@@ -1300,6 +1413,7 @@
   setCaption(HINT());
   renderTimers();
   renderAgenda();
+  renderCards();
   dressUp();
   setMood(resting());
   requestAnimationFrame(frame);
@@ -1322,17 +1436,20 @@
     if (line) setTimeout(() => { if (!busy && !petting) { showBubble(line, 1600); hideBubbleLater(8000); } }, 900);
   }
   greet();
+  setTimeout(refreshDue, 1500);
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); store.set('sb_seen', Date.now()); return; }
     applyTod(); sea.recolor(); dressUp();
     if (!busy && !listening) setMood(resting());
     if (Date.now() - hiddenAt > 10 * 60e3) greet();
+    refreshDue();
   });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   // Para pruebas
   window.seaBunny = { mood: setMood, say: t => { showBubble(t); }, caption: setCaption, tod: v => { document.body.dataset.tod = v; sea.recolor(); }, sheet: openSheet, typer: openTyper,
     wear,
+    cards: () => cards, addRoutine, addNote,
     face: (e, m) => { faceOverride = { eyes: e, mouth: m, until: 1e9 }; }, heart: () => spawnHeart(240, 160, true) };
 })();
