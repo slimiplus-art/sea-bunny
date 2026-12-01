@@ -1085,8 +1085,11 @@
     // el gorro trae sus propias orejitas: las de verdad se esconden debajo
     earL.style.display = earR.style.display = hide ? 'none' : '';
   }
+  // Accesorios desactivados: no quedaban bien encima del personaje.
+  // Para volver a probarlos, cambia esto a true.
+  const ACCESSORIES = false;
   function dressUp() {
-    const o = computeOutfit();
+    const o = ACCESSORIES ? computeOutfit() : {};
     wear(Object.values(o));
     outfit = o;
   }
@@ -1103,9 +1106,9 @@
     grumpy: ['¡Eh! Que no soy un botón.', '¡Ay, para, que me mareo!', 'Hmpf. Ahora no te hablo.'],
     fed: ['¡Ñam! Gracias, ya tengo la tripita llena.', '¡Qué rico! Ahora una siestecita.', 'Ñam ñam. ¡Te debo una!'],
     hungry: { comida: ['¡Tengo hambre! ¿Qué comes hoy?', 'Mi tripita hace ruidos de ballena… ¿comemos?'], cena: ['¿Qué hay de cena? Yo me apunto.', 'Hora de cenar… tócame y me das un bocadito.'] },
-    cold: t => [`Brrr, ${t} grados. Abrígate bien, que yo ya llevo gorro.`, `Hace un frío de pingüino: ${t} grados.`],
+    cold: t => [`Brrr, ${t} grados. Abrígate bien.`, `Hace un frío de pingüino: ${t} grados.`],
     rain: ['Hoy llueve: no te olvides el paraguas.', 'Día de lluvia. Perfecto para quedarse en el agua, como yo.'],
-    sun: t => [`¡Hace sol y ${t} grados! Me he puesto las gafas.`, 'Hoy brilla el sol, sal a darte un paseo.'],
+    sun: t => [`¡Hace sol y ${t} grados! Sal a que te dé un poco.`, 'Hoy brilla el sol, sal a darte un paseo.'],
     night: ['Shh… es tardísimo. ¿No puedes dormir?', 'Estaba soñando con algas… ¿qué pasa?'],
     missed: ['¡Por fin! Te echaba de menos.', '¡Has vuelto! Me aburría muchísimo.'],
     bored: ['¿Me haces un mimo?', 'Psst… estoy aquí.', 'Me aburro… acaríciame un poquito.'],
