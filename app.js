@@ -221,7 +221,7 @@
   }
 
   // ---------- Bucle del personaje ----------
-  const BASE = { earL: [192, 144], earR: [266, 144], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
+  const BASE = { earL: [196, 152], earR: [262, 152], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
 
   function frame(ms) {
     const t = ms / 1000;
