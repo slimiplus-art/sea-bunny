@@ -60,13 +60,13 @@
     notification: { label: 'sorprendido', eyes: 'big',     mouth: 'shout',  ears: [2, -2],   len: 1.16, blush: .5,  hop: .6, fx: 'excl',     breath: [1, 2],     plume: [9, 3.6] },
     reminder:     { label: 'te avisa',    eyes: 'star',    mouth: 'grin',   ears: [-2, 3],   len: 1.08, blush: .6,  hop: .5, fx: 'bell',     breath: [1, 2.2],   plume: [9, 3.4] },
     sleeping:     { label: 'durmiendo',   eyes: 'sleep',   mouth: 'dash',   ears: [-26, 28], len: .94,  blush: .35, hop: 0,  fx: 'zzz',      breath: [1.8, 4.8], plume: [2, .7], squash: .04 },
-    low_battery:  { label: 'cansado',     eyes: 'half',    mouth: 'frown',  ears: [-34, 36], len: .92,  blush: .2,  hop: 0,  fx: 'sweat',    breath: [1.4, 4.4], plume: [2, .8], squash: .03 },
+    low_battery:  { label: 'sin pilas',   eyes: 'worry',   mouth: 'wobble',  ears: [-34, 36], len: .92,  blush: .2,  hop: 0,  fx: 'sweat',    breath: [1.4, 4.4], plume: [2, .8], squash: .03 },
     confused:     { label: 'mareado',     eyes: 'dizzy',   mouth: 'wavy',   ears: [-22, 4],  len: 1,    blush: .35, hop: 0,  fx: 'question', breath: [1, 3],     plume: [5, 2], tilt: 6 },
     sad:          { label: 'triste',      eyes: 'tear',    mouth: 'frown',  ears: [-30, 32], len: .94,  blush: .3,  hop: 0,  fx: null,       breath: [1.2, 4],   plume: [2, .8], squash: .02 },
     grumpy:       { label: 'enfurruñado', eyes: 'angry',   mouth: 'wobble', ears: [6, -6],   len: 1.1,  blush: .7,  hop: 0,  fx: 'anger',    breath: [1, 1.6],   plume: [10, 6] },
     hungry:       { label: 'con hambre',  eyes: 'big',     mouth: 'blep',   ears: [-8, 10],  len: 1.04, blush: .55, hop: .3, fx: null,       breath: [1, 2.6],   plume: [6, 2.4] },
     cold:         { label: 'con frío',    eyes: 'worry',    mouth: 'wobble', ears: [-16, 18], len: .97,  blush: .7,  hop: 0,  fx: null,       breath: [1, 2],     plume: [3, 1], shiver: 1.4 },
-    bored:        { label: 'aburrido',    eyes: 'half',    mouth: 'dash',   ears: [-20, 22], len: .97,  blush: .35, hop: 0,  fx: null,       breath: [1.3, 4.2], plume: [2, .8] },
+    bored:        { label: 'aburrido',    eyes: 'side',    mouth: 'dash',   ears: [-20, 22], len: .97,  blush: .35, hop: 0,  fx: null,       breath: [1.3, 4.2], plume: [2, .8] },
   };
   const EMOTION = { happy: 'happy', love: 'loved', loved: 'loved', excited: 'excited', surprised: 'notification', confused: 'confused', sleepy: 'sleeping', sad: 'sad', angry: 'grumpy', tired: 'low_battery', thinking: 'thinking', hungry: 'hungry', neutral: 'idle' };
 
@@ -221,7 +221,7 @@
   }
 
   // ---------- Bucle del personaje ----------
-  const BASE = { earL: [195, 146], earR: [273, 150], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
+  const BASE = { earL: [199, 138], earR: [271, 141], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
 
   function frame(ms) {
     const t = ms / 1000;
@@ -471,7 +471,7 @@
   let battery = null;
   function resting() {
     const h = new Date().getHours();
-    if (battery && !battery.charging && battery.level <= .15) return 'low_battery';
+    if (battery && !battery.charging && battery.level <= .08) return 'low_battery';
     if (h >= 23 || h < 7) return 'sleeping';
     return contextMood() || 'idle';
   }
