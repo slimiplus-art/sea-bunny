@@ -81,9 +81,12 @@ async function newsSearch(q, it) {
 
 const WMO = { 0: 'despejado', 1: 'casi despejado', 2: 'algo nublado', 3: 'nublado', 45: 'niebla', 48: 'niebla con escarcha', 51: 'llovizna débil', 53: 'llovizna', 55: 'llovizna fuerte', 61: 'lluvia débil', 63: 'lluvia', 65: 'lluvia fuerte', 66: 'lluvia helada', 67: 'lluvia helada fuerte', 71: 'nieve débil', 73: 'nieve', 75: 'nieve fuerte', 77: 'granizo fino', 80: 'chubascos', 81: 'chubascos fuertes', 82: 'chubascos violentos', 85: 'chubascos de nieve', 86: 'nevadas fuertes', 95: 'tormenta', 96: 'tormenta con granizo', 99: 'tormenta fuerte con granizo' };
 async function weatherSearch(place) {
-  const g = JSON.parse(await getText('https://geocoding-api.open-meteo.com/v1/search?count=10&language=es&name=' + encodeURIComponent(place)) || '{}');
-  // Con nombres repetidos (hay varias "Milano"), la ciudad más poblada
-  const p = (g.results || []).slice().sort((a, b) => (b.population || 0) - (a.population || 0))[0];
+  // El nombre puede venir en italiano, español o inglés ("Milano", "Milán", "Milan"):
+  // se busca en los tres y, si se repite, gana la ciudad más poblada.
+  const lists = await Promise.all(['it', 'es', 'en'].map(l =>
+    getText('https://geocoding-api.open-meteo.com/v1/search?count=10&language=' + l + '&name=' + encodeURIComponent(place))
+      .then(t => { try { return JSON.parse(t).results || []; } catch { return []; } })));
+  const p = lists.flat().sort((a, b) => (b.population || 0) - (a.population || 0))[0];
   if (!p) return '';
   const w = JSON.parse(await getText('https://api.open-meteo.com/v1/forecast?latitude=' + p.latitude + '&longitude=' + p.longitude +
     '&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=auto') || '{}');
