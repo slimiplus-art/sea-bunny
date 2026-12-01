@@ -221,7 +221,7 @@
   }
 
   // ---------- Bucle del personaje ----------
-  const BASE = { earL: [199, 138], earR: [271, 141], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
+  const BASE = { earL: [200, 142], earR: [270, 145], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
 
   function frame(ms) {
     const t = ms / 1000;
@@ -875,7 +875,11 @@
     else startListening();
   });
 
-  // ---------- Mimos: acariciar, tocar y sacudir ----------
+  // ---------- Vibración (háptica) ----------
+  // Pulsos de 20–40 ms: más cortos no se notan en muchos Android.
+  function haptic(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} }
+
+  // ---------- Mimos: acariciar, tocar, abrazar y sacudir ----------
   // Arrastra el dedo sobre él para acariciarlo; un toque rápido es un "toc"; muchos toques le enfadan.
   const pet = { down: false, id: null, sx: 0, sy: 0, lx: 0, ly: 0, lt: 0, dist: 0, stroke: 0, lastHeart: 0, lastBuzz: 0, moving: 0, downAt: 0 };
   let taps = [], love = store.get('sb_love', 0), lastTouch = performance.now();
@@ -892,8 +896,9 @@
     unlockAudio();
     svg.setPointerCapture && svg.setPointerCapture(e.pointerId);
     const p = toSvg(e);
-    Object.assign(pet, { down: true, id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: performance.now(), dist: 0, stroke: 0, moving: 0, downAt: performance.now() });
+    Object.assign(pet, { down: true, id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: performance.now(), dist: 0, stroke: 0, moving: 0, downAt: performance.now(), hug: false });
     S.squash.v += .05;
+    haptic(18);
     pokePointer(p);
     lastTouch = performance.now();
   });
@@ -913,10 +918,27 @@
     }
     lastTouch = now;
   });
+  function startHug() {
+    pet.hug = true;
+    clearTimeout(tempTimer); clearTimeout(restTimer);
+    bubble.classList.add('hide');
+    setMood('loved');
+    faceOverride = { eyes: 'happy', mouth: 'cat', until: 1e9 };
+    haptic([30, 50, 30]);
+  }
   function endPointer(e) {
     if (!pet.down || (e && e.pointerId !== pet.id)) return;
     pet.down = false;
     leanTarget = 0;
+    if (pet.hug) {
+      pet.hug = false; faceOverride = null; purr(false);
+      const secs = (performance.now() - pet.downAt) / 1000;
+      love += secs; store.set('sb_love', Math.round(love));
+      hopStart = performance.now() / 1000; sea.burst(5); haptic([20, 40, 40]);
+      if (secs > 2 && Math.random() < .5) { showBubble(pick(LINES.hugged)); hideBubbleLater(3500); }
+      tempMood('happy', 1600);
+      return;
+    }
     if (petting) return stopPetting();
     const held = performance.now() - pet.downAt;
     if (held < 450) tapAt(pet.sx, pet.sy);
@@ -932,13 +954,23 @@
     setMood('loved');
   }
   function petTick(t, dt) {
+    // mantener el dedo quieto encima = abrazo
+    if (pet.down && !petting && !pet.hug && !busy && pet.dist < 16 && performance.now() - pet.downAt > 420) startHug();
+    if (pet.hug) {
+      S.squash.x += (.06 - S.squash.x) * .08;
+      const now = performance.now();
+      if (now - pet.lastBuzz > 520) { pet.lastBuzz = now; haptic([28, 60, 28]); }
+      if (now - pet.lastHeart > 700) { pet.lastHeart = now; spawnHeart(200 + Math.random() * 70, 150, Math.random() < .3); }
+      purr(true);
+      return;
+    }
     if (!petting) return;
     const now = performance.now();
     const active = now - pet.moving < 220;
     if (active) pet.stroke += dt;
     // ronroneo y vibración suave mientras le acaricias
     purr(active && pet.stroke > .5);
-    if (active && pet.stroke > .5 && now - pet.lastBuzz > 380) { pet.lastBuzz = now; try { navigator.vibrate && navigator.vibrate(10); } catch {} }
+    if (active && now - pet.lastBuzz > 300) { pet.lastBuzz = now; haptic(pet.stroke > .5 ? 26 : 16); }
   }
   function stopPetting() {
     petting = false;
@@ -967,22 +999,23 @@
       tempMood('grumpy', 2600);
       showBubble(pick(LINES.grumpy)); hideBubbleLater(2800);
       chirp(4, .8);
+      haptic([60, 40, 60, 40, 60]);
       return;
     }
-    if (taps.length === 5) { tempMood('confused', 1600); chirp(3, 1.3); return; }
+    if (taps.length === 5) { tempMood('confused', 1600); chirp(3, 1.3); haptic([40, 30, 40]); return; }
     if (hunger()) return feed();
     if (y < 150 && x > 150 && x < 310) {
       (x < 234 ? S.earL : S.earR).v += (x < 234 ? -6 : 6);
       faceOverride = { eyes: 'squeeze', mouth: 'laugh', until: now / 1000 + .6 };
-      chirp(2, 1.6);
+      chirp(2, 1.6); haptic([15, 35, 15]);
     } else if (x < 150 && y < 200) {
       S.plume.v += 14; plumeBoostUntil = now / 1000 + 1.2;
       faceOverride = { eyes: 'star', mouth: 'grin', until: now / 1000 + .9 };
-      sea.burst(3); chirp(3, 1.5);
+      sea.burst(3); chirp(3, 1.5); haptic([12, 30, 12, 30, 12]);
     } else {
       S.squash.v += .09;
       faceOverride = { eyes: Math.random() < .5 ? 'squeeze' : 'happy', mouth: Math.random() < .5 ? 'laugh' : 'cat', until: now / 1000 + .8 };
-      sea.burst(2); chirp(2, 1.4);
+      sea.burst(2); chirp(2, 1.4); haptic(30);
     }
   }
 
@@ -1108,6 +1141,7 @@
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const LINES = {
+    hugged: ['¡Qué abrazo más rico!', 'No me sueltes todavía…', 'Calentito, calentito.'],
     petted: ['Mmm… justo ahí.', '¡Más mimos, más!', 'Me derrito…', 'Prrrr…', 'Eres mi humano favorito.'],
     grumpy: ['¡Eh! Que no soy un botón.', '¡Ay, para, que me mareo!', 'Hmpf. Ahora no te hablo.'],
     fed: ['¡Ñam! Gracias, ya tengo la tripita llena.', '¡Qué rico! Ahora una siestecita.', 'Ñam ñam. ¡Te debo una!'],

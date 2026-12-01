@@ -167,6 +167,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
         <radialGradient id="gPeb" cx="0.5" cy="0.2" r="0.85"><stop offset="0" style="stop-color:var(--pebble-hi)"/><stop offset="1" style="stop-color:var(--pebble)"/></radialGradient>
         <linearGradient id="gBell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#E0A21F"/></linearGradient>
         <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+        <filter id="root" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter>
         <filter id="sit" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#6B3F1D" flood-opacity=".28"/></filter>
       </defs>
       <ellipse id="rock" cx="200" cy="346" rx="176" ry="26" fill="url(#gPeb)"/>
@@ -175,9 +176,9 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
       <g id="rig">
         <g id="accBack"></g>
         <g id="plume"><image href="/parts/plume.webp" x="-74" y="-116" width="148" height="121"/></g>
-        <g id="earL"><g transform="rotate(24)"><image href="/parts/ear-L.webp" x="-66.3" y="-84.9" width="91.0" height="87.9"/></g></g>
-        <g id="earR"><g transform="rotate(-24)"><image href="/parts/ear-R.webp" x="-24.6" y="-84.9" width="91.0" height="87.9"/></g></g>
         <image id="body" href="/parts/body.webp" x="55" y="107" width="290" height="228"/>
+        <g id="earL"><g transform="rotate(24)"><image href="/parts/ear-L.webp" x="-66.3" y="-84.9" width="91.0" height="87.9"/></g><ellipse cx="0" cy="2" rx="19" ry="7.5" fill="#F7E0A4" filter="url(#root)"/></g>
+        <g id="earR"><g transform="rotate(-24)"><image href="/parts/ear-R.webp" x="-24.6" y="-84.9" width="91.0" height="87.9"/></g><ellipse cx="0" cy="2" rx="19" ry="7.5" fill="#F7E0A4" filter="url(#root)"/></g>
         <g id="face">
           <image id="blushL" href="/parts/x-blush.webp" x="144" y="234" width="34" height="28"/>
           <image id="blushR" href="/parts/x-blush.webp" x="290" y="232" width="34" height="28"/>
@@ -256,7 +257,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   </div>
 </section>
 
-<script src="/app.js?v=14"></script>
+<script src="/app.js?v=15"></script>
 <script src="/install.js"></script>
 </body>
 </html>
