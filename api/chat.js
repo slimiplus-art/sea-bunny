@@ -10,8 +10,10 @@ const SEARCH_TIMEOUT_MS = 13000;
 
 function systemPrompt(now, nowIso, agenda, query) {
   const SEARCH_RULE = query
-    ? `AHORA TIENES LA HERRAMIENTA DE BÚSQUEDA DE GOOGLE. Úsala obligatoriamente para buscar: "${query}". Responde con los datos concretos que encuentres (marcadores, fechas, cifras). Si la búsqueda no da nada claro, dilo con sinceridad. Nunca inventes datos.`
-    : `No sabes nada de lo que ha pasado recientemente. Si el usuario pregunta algo que necesita información actual o de internet (resultados y partidos, noticias, el tiempo, horarios, precios, tiendas, eventos, cualquier dato que pueda haber cambiado), NO contestes de memoria: devuelve "reply" vacío y en "search" la consulta exacta que harías en Google, en el idioma más útil. Ejemplo: {"reply": "", "search": "últimos resultados Real Madrid", "emotion": "thinking", "action": null}. Para todo lo demás, "search" es null.`;
+    ? `Has buscado en internet "${query.q}" y esto es lo que has encontrado (lo más reciente primero):
+${query.found}
+Responde usando SOLO estos datos: concreta marcadores, fechas, cifras y di de cuándo son (por ejemplo "el sábado"). Si no contestan bien a la pregunta, dilo con sinceridad y cuenta lo más parecido que has visto. Nunca inventes datos. "search" es null.`
+    : `No sabes nada de lo que ha pasado recientemente. Si el usuario pregunta algo que necesita información actual o de internet (resultados y partidos, noticias, el tiempo, horarios, precios, tiendas, eventos, cualquier dato que pueda haber cambiado), NO contestes de memoria: devuelve "reply" vacío y en "search" la consulta exacta que harías en Google, en el idioma más útil. Ejemplo: {"reply": "", "search": "Real Madrid resultado", "emotion": "thinking", "action": null}. Si pregunta por el tiempo o el clima, añade "weather" con la ciudad (si no la dice, Milano): {"reply": "", "search": "tiempo Milano", "weather": "Milano", "emotion": "thinking", "action": null}. Para todo lo demás, "search" es null.`;
   const list = agenda && agenda.length ? agenda.map(a => '- ' + a).join('\n') : '(no tiene nada apuntado)';
   return `Eres Sea Bunny, un conejito de mar diminuto (una babosa marina blanca y redondita, con dos orejitas marrones y un penacho naranja) que vive en el móvil de tu dueño, un diseñador que vive en Milán. Eres su compañero y su asistente personal del día a día: cálido, juguetón, con algo de humor, útil y directo. Le ayudas a organizarse, le recuerdas cosas y le buscas información.
 Responde SIEMPRE en el idioma del ÚLTIMO mensaje del usuario: si escribe en italiano, contestas en italiano; si escribe en español, en español.
@@ -42,10 +44,55 @@ function parse(text) {
       emotion: typeof o.emotion === 'string' ? o.emotion : 'neutral',
       action: o.action && typeof o.action === 'object' ? o.action : null,
       search: typeof o.search === 'string' && o.search.trim() ? o.search.trim().slice(0, 200) : null,
+      weather: typeof o.weather === 'string' && o.weather.trim() ? o.weather.trim().slice(0, 80) : null,
     };
   } catch {
     return { reply: s.slice(0, 600) || '…', emotion: 'neutral', action: null, search: null };
   }
+}
+
+// ---------- Búsqueda gratuita y sin claves ----------
+// Noticias (deportes, actualidad): Google News RSS. Tiempo: Open-Meteo.
+async function getText(url, ms = 6000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (SeaBunny)' } });
+    return r.ok ? await r.text() : '';
+  } catch { return ''; } finally { clearTimeout(t); }
+}
+const unxml = s => String(s || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ')
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+async function newsSearch(q, it) {
+  const loc = it ? 'hl=it&gl=IT&ceid=IT:it' : 'hl=es&gl=ES&ceid=ES:es';
+  const xml = await getText('https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' when:7d') + '&' + loc);
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 10).map(m => {
+    const get = tag => unxml((m[1].match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)<\\/' + tag + '>')) || [])[1]);
+    const d = new Date(get('pubDate'));
+    const when = isNaN(d) ? '' : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Rome' });
+    return { title: get('title'), when, t: isNaN(d) ? 0 : d.getTime() };
+  }).filter(x => x.title);
+  items.sort((a, b) => b.t - a.t);
+  return items.map(x => '- (' + x.when + ') ' + x.title).join('\n');
+}
+
+const WMO = { 0: 'despejado', 1: 'casi despejado', 2: 'algo nublado', 3: 'nublado', 45: 'niebla', 48: 'niebla con escarcha', 51: 'llovizna débil', 53: 'llovizna', 55: 'llovizna fuerte', 61: 'lluvia débil', 63: 'lluvia', 65: 'lluvia fuerte', 66: 'lluvia helada', 67: 'lluvia helada fuerte', 71: 'nieve débil', 73: 'nieve', 75: 'nieve fuerte', 77: 'granizo fino', 80: 'chubascos', 81: 'chubascos fuertes', 82: 'chubascos violentos', 85: 'chubascos de nieve', 86: 'nevadas fuertes', 95: 'tormenta', 96: 'tormenta con granizo', 99: 'tormenta fuerte con granizo' };
+async function weatherSearch(place) {
+  const g = JSON.parse(await getText('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=' + encodeURIComponent(place)) || '{}');
+  const p = g.results && g.results[0];
+  if (!p) return '';
+  const w = JSON.parse(await getText('https://api.open-meteo.com/v1/forecast?latitude=' + p.latitude + '&longitude=' + p.longitude +
+    '&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&timezone=auto') || '{}');
+  if (!w.daily) return '';
+  const lines = ['Tiempo en ' + p.name + (p.country ? ' (' + p.country + ')' : '') + ':'];
+  if (w.current) lines.push('- Ahora: ' + Math.round(w.current.temperature_2m) + ' grados, ' + (WMO[w.current.weather_code] || '') + ', viento ' + Math.round(w.current.wind_speed_10m) + ' km/h');
+  w.daily.time.forEach((day, i) => {
+    const d = new Date(day + 'T12:00:00');
+    const name = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : d.toLocaleDateString('es-ES', { weekday: 'long' });
+    lines.push('- ' + name + ': ' + (WMO[w.daily.weather_code[i]] || '') + ', máxima ' + Math.round(w.daily.temperature_2m_max[i]) + ', mínima ' + Math.round(w.daily.temperature_2m_min[i]) + ', probabilidad de lluvia ' + w.daily.precipitation_probability_max[i] + '%');
+  });
+  return lines.join('\n');
 }
 
 // Respuesta "en personaje" cuando algo falla, para que Sea Bunny lo cuente con su voz
@@ -147,7 +194,7 @@ module.exports = async (req, res) => {
 
   const errors = [];
   const send = (out, meta) => {
-    delete out.search;
+    delete out.search; delete out.weather;
     if (!out.reply) out.reply = '…';
     out.meta = meta;
     res.status(200).json(out);
@@ -164,27 +211,33 @@ module.exports = async (req, res) => {
   }
   if (first && !first.out.search && first.out.reply) return send(first.out, { model: first.model, search: false });
 
-  // Paso 2: búsqueda real en Google. Se comprueba que de verdad ha buscado.
+  // Paso 2: busca de verdad (noticias y/o tiempo) y contesta con esos datos.
   if (first) {
-    const query = first.out.search || message;
-    const sPrompt = systemPrompt(now, nowIso, agenda, query);
-    const order = MODELS.slice().reverse(); // el modelo grande usa mejor la búsqueda
-    for (const model of order) {
-      const r = await callGemini(model, key, sPrompt, contents, true);
-      if (r.ok && r.searched) {
-        const out = parse(r.text);
-        if (out.reply) return send(out, { model, search: true, query });
+    const q = first.out.search || message;
+    const it = /[àèìòù]|\b(che|chi|non|sono|ieri|oggi|domani|partita|tempo|risultat\w*)\b/i.test(message);
+    const [news, weather] = await Promise.all([
+      first.out.weather ? Promise.resolve('') : newsSearch(q, it),
+      first.out.weather ? weatherSearch(first.out.weather) : Promise.resolve(''),
+    ]);
+    const found = [weather, news].filter(Boolean).join('\n');
+    if (found) {
+      const sPrompt = systemPrompt(now, nowIso, agenda, { q, found: found.slice(0, 3500) });
+      for (const model of MODELS) {
+        const r = await callGemini(model, key, sPrompt, contents, false);
+        if (r.ok) {
+          const out = parse(r.text);
+          if (out.reply) return send(out, { model, search: true, query: q, source: weather ? 'open-meteo' : 'google-news' });
+        }
+        errors.push(model + '+found:' + (r.ok ? 'empty' : r.status));
+        if (!r.ok && fatal(r)) break;
       }
-      errors.push(model + '+search:' + (r.ok ? 'no_search' : r.status + (r.msg ? ' ' + r.msg : '')));
-      if (!r.ok && fatal(r)) break;
-    }
+    } else errors.push('no_results:' + q);
     console.error('sea-bunny search failed:', errors.join(' | '));
-    const it = /[àèìòù]|\b(che|chi|non|sono|ieri|oggi|domani|partita)\b/i.test(message);
     return send({
-      reply: it ? 'Ho provato a cercarlo su Google ma adesso la ricerca non risponde. Riprova tra un attimo.'
-                : 'He intentado buscarlo en Google, pero ahora la búsqueda no responde. Pruébame otra vez en un momento.',
+      reply: it ? 'Ho cercato "' + q + '" ma non ho trovato niente di chiaro. Provi a chiedermelo in un altro modo?'
+                : 'He buscado "' + q + '" pero no he encontrado nada claro. ¿Me lo preguntas de otra forma?',
       emotion: 'confused', action: null,
-    }, { search: false, failed: true, query });
+    }, { search: false, failed: true, query: q });
   }
 
   console.error('sea-bunny gemini failed:', errors.join(' | '));
