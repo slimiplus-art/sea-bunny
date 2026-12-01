@@ -35,7 +35,8 @@ async function fetchNews(kind, query, lang) {
     out.push({ title, url: get('link'), source, t: isNaN(d) ? 0 : d.getTime() });
     if (out.length >= 25) break;
   }
-  out.sort((a, b) => b.t - a.t);
+  // Portada: se respeta el orden de Google (importancia). Temas: lo más reciente primero.
+  if (!(kind === 'news' && !query)) out.sort((a, b) => b.t - a.t);
   return out.filter(x => x.title && /^https?:\/\//.test(x.url));
 }
 
@@ -78,10 +79,10 @@ module.exports = async (req, res) => {
 Titulares disponibles (los más recientes primero):
 ${list}
 
-Elige las 5 noticias más importantes e interesantes${kind === 'topic' ? ' que de verdad traten sobre "' + query + '"' : ''}, sin repetir la misma historia.
+Elige las 5 noticias más importantes del día (prioriza actualidad, política, economía, sociedad, ciencia y deportes; evita curiosidades y publirreportajes) e interesantes${kind === 'topic' ? ' que de verdad traten sobre "' + query + '"' : ''}, sin repetir la misma historia.
 Para cada una escribe un resumen de una frase clara (máx. 22 palabras) basado SOLO en el titular; no inventes datos.
 Escribe en ${lang === 'it' ? 'italiano' : 'español'}.
-Responde SOLO con JSON: {"headline": "frase corta y simpática que resume el día (máx. 12 palabras)", "items": [{"i": número, "summary": "…"}]}`;
+Responde SOLO con JSON: {"headline": "frase corta que resume lo más importante (máx. 12 palabras, sin saludos)", "items": [{"i": número, "summary": "…"}]}`;
   const ai = await gemini(key, prompt);
   if (!ai || !Array.isArray(ai.items)) { res.status(200).json(fallback()); return; }
   const items = ai.items
