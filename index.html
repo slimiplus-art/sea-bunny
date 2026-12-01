@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#071626">
+<meta name="theme-color" content="#FFF6EA">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Sea Bunny</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon-192.png" type="image/png">
@@ -13,141 +13,140 @@
 <link rel="preload" as="image" href="/parts/body.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: tierno, cercano, un amigo que vive contigo.
-   IDEA: un rincón de mar en el bolsillo; el agua cambia con la hora del día.
-   PICTURE: Sea Bunny sobre su roca, en el centro; habla en un bocadillo sobre su cabeza.
-   COLOUR and TYPE: azules de mar profundos + crema + naranja coral; Fredoka (voz) y Nunito (interfaz).
-   LAYOUT: pantalla fija sin scroll: marca y avisos arriba, criatura al centro, dock para hablar abajo. */
+/* MUNDO: un acuario de bolsillo sobre papel crema. Sea Bunny es un juguete blandito
+   que vive en su ventana de agua; el agua cambia de color con la hora del día.
+   TIPO: Bricolage Grotesque (voz de marca) + Nunito (interfaz y bocadillo).
+   COLOR: tinta cacao sobre crema; agua pastel; acento coral. De noche todo se apaga a añil. */
 :root{
-  --ink:#FBF3E6; --ink-soft:rgba(251,243,230,.72); --ink-faint:rgba(251,243,230,.14);
-  --coral:#FBAE5C; --coral-hi:#FFC98A; --cocoa:#3A2627; --bubble:#FBF3E6;
-  --sea-top:#0B3A4A; --sea-mid:#0F4D5C; --sea-bot:#06222D; --sheet:#0C2430; --glow:255,214,160;
-  --ease:cubic-bezier(.2,.8,.2,1);
-  color-scheme:dark;
+  --paper:#FFF6EA; --paper-2:#FFFDF8; --ink:#2A1E1C; --ink-soft:rgba(42,30,28,.68); --ink-faint:rgba(42,30,28,.10);
+  --accent:#FF7A59; --accent-hi:#FF9B7F; --bubble:#FFFFFF; --btn:#FFFFFF; --talk:#2A1E1C; --talk-ink:#FFF6EA;
+  --tank-top:#D3F3EC; --tank-bot:#8ED8CB; --glow:255,255,255; --pebble:#F2DDB6; --pebble-hi:#FFF1D6; --tank-shadow:rgba(46,120,110,.35);
+  --sheet:#FFFDF8; --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
 }
-body[data-tod=dawn] {--sea-top:#2A3557; --sea-mid:#3E5872; --sea-bot:#11273A; --sheet:#1A2840; --glow:255,190,170}
-body[data-tod=day]  {--sea-top:#0D4A5B; --sea-mid:#0F5C69; --sea-bot:#062A35; --sheet:#0C2A34; --glow:255,236,190}
-body[data-tod=dusk] {--sea-top:#2B2148; --sea-mid:#2C3E62; --sea-bot:#0B1D30; --sheet:#1B1D36; --glow:255,170,150}
-body[data-tod=night]{--sea-top:#071A2E; --sea-mid:#0A2338; --sea-bot:#030A14; --sheet:#0A1626; --glow:170,200,255}
+body[data-tod=dawn] {--paper:#FFF3EE; --tank-top:#FFE6DA; --tank-bot:#F8B8A6; --pebble:#F6D4BE; --pebble-hi:#FFEDE2; --tank-shadow:rgba(190,90,70,.30)}
+body[data-tod=day]  {--paper:#FFF6EA; --tank-top:#D3F3EC; --tank-bot:#8ED8CB; --pebble:#F2DDB6; --pebble-hi:#FFF1D6; --tank-shadow:rgba(46,120,110,.35)}
+body[data-tod=dusk] {--paper:#FBF2FF; --tank-top:#E8DEFF; --tank-bot:#A898EE; --pebble:#E3D3F2; --pebble-hi:#F6EEFF; --tank-shadow:rgba(90,70,170,.30)}
+body[data-tod=night]{--paper:#15122B; --paper-2:#1D1938; --ink:#F4EEFF; --ink-soft:rgba(244,238,255,.70); --ink-faint:rgba(244,238,255,.12);
+  --btn:#221E40; --talk:#F4EEFF; --talk-ink:#15122B; --bubble:#FFFDF8;
+  --tank-top:#2E2E66; --tank-bot:#121334; --glow:190,210,255; --pebble:#3A3A72; --pebble-hi:#55559A; --tank-shadow:rgba(0,0,0,.5); --sheet:#1D1938; color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;color:var(--ink);background:var(--sea-bot);font:16px/1.5 Nunito,ui-rounded,system-ui,sans-serif;overflow:hidden;
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 Nunito,ui-rounded,system-ui,sans-serif;overflow:hidden;
   display:flex;flex-direction:column;height:100dvh;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  transition:background-color 1.2s ease}
-::selection{background:var(--coral);color:var(--cocoa)}
-input{caret-color:var(--coral)}
+  transition:background-color .8s ease,color .8s ease}
+::selection{background:var(--accent);color:#2A1E1C}
+input{caret-color:var(--accent)}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-:focus-visible{outline:3px solid var(--coral-hi);outline-offset:3px;border-radius:14px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:16px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-#sea{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
-body>*:not(#sea){position:relative;z-index:1}
 
-/* Barra superior */
-.top{display:flex;align-items:center;gap:10px;padding:14px 16px 0;min-height:60px}
-.mark{font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:20px;letter-spacing:.2px;margin-right:auto;white-space:nowrap}
-.ibtn{width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--ink);
-  background:rgba(255,255,255,.07);border:1px solid var(--ink-faint);transition:background .2s,transform .2s var(--ease)}
-.ibtn:hover{background:rgba(255,255,255,.12)}
-.ibtn:active{transform:scale(.94)}
+/* Cabecera */
+.top{display:flex;align-items:center;gap:10px;padding:12px 16px 8px;min-height:64px}
+.who{margin-right:auto;line-height:1.1}
+.mark{display:block;font-family:"Bricolage Grotesque",Nunito,sans-serif;font-weight:800;font-size:24px;letter-spacing:-.02em}
+.mood{display:block;font-size:13.5px;font-weight:700;color:var(--ink-soft);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.ibtn{position:relative;width:48px;height:48px;flex:none;border-radius:18px;display:grid;place-items:center;color:var(--ink);
+  background:var(--btn);border:1px solid var(--ink-faint);box-shadow:0 6px 14px -8px rgba(42,30,28,.35);transition:transform .2s var(--ease),background .2s}
+.ibtn:active{transform:scale(.92)}
 .ibtn svg{width:22px;height:22px}
-.timers{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:56vw}
-.timer{display:flex;align-items:center;gap:6px;background:rgba(3,12,20,.55);border:1px solid var(--ink-faint);border-radius:18px;padding:5px 6px 5px 12px;font-size:14px;font-weight:700;white-space:nowrap}
-.timer b{color:var(--coral);font-variant-numeric:tabular-nums}
+.badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#2A1E1C;font-size:12px;font-weight:800;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.timers{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.timer{display:flex;align-items:center;gap:6px;background:var(--btn);border:1px solid var(--ink-faint);border-radius:16px;padding:5px 6px 5px 12px;font-size:14px;font-weight:800;white-space:nowrap}
+.timer b{color:var(--accent);font-variant-numeric:tabular-nums}
 .timer button{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--ink-soft)}
 .timer button svg{width:14px;height:14px}
+.top:has(.timer) .who .mood{display:none}
 
-/* Escenario */
-.stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 12px;touch-action:none;user-select:none;-webkit-user-select:none}
-.bubble-slot{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center;padding:8px 6px 0}
-.bubble{position:relative;max-width:min(88vw,360px);background:var(--bubble);color:var(--cocoa);border-radius:24px;padding:14px 18px 15px;
-  font-family:Fredoka,Nunito,sans-serif;font-weight:500;font-size:clamp(17px,4.8vw,20px);line-height:1.32;text-wrap:pretty;
-  box-shadow:0 10px 28px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18);
+/* El acuario */
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 14px;user-select:none;-webkit-user-select:none}
+.tank{position:relative;flex:1;min-height:0;border-radius:38px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  background:var(--tank-bot);box-shadow:0 22px 40px -22px var(--tank-shadow),inset 0 0 0 1px rgba(255,255,255,.35);touch-action:none;transition:box-shadow .8s}
+#sea{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tank>*:not(#sea){position:relative}
+.bubble-slot{flex:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center;padding:16px 14px 0}
+.bubble{position:relative;max-width:min(84vw,340px);background:var(--bubble);color:#2A1E1C;border-radius:26px;padding:13px 18px 14px;
+  font-weight:700;font-size:clamp(17px,4.6vw,19px);line-height:1.35;text-wrap:pretty;
+  box-shadow:0 12px 28px -12px rgba(42,30,28,.35),0 2px 4px rgba(42,30,28,.06);
   transform-origin:50% 100%;transition:transform .35s var(--ease),opacity .25s ease;max-height:9.8em;overflow:hidden}
-.bubble::after{content:"";position:absolute;left:50%;bottom:-9px;width:20px;height:20px;background:var(--bubble);border-radius:0 0 6px 0;transform:translateX(-50%) rotate(45deg)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-8px;width:18px;height:18px;background:var(--bubble);border-radius:0 0 5px 0;transform:translateX(-50%) rotate(45deg)}
 .bubble.hide{opacity:0;transform:scale(.85) translateY(10px)}
-.bubble.think{font-size:24px;letter-spacing:4px;padding:8px 18px 12px}
-#bunny{width:min(100%,430px);height:auto;aspect-ratio:400/360;max-height:48dvh;overflow:visible;flex:none;cursor:pointer}
+.bubble.think{font-size:24px;letter-spacing:4px;padding:6px 18px 10px}
+#bunny{width:min(100%,420px);height:auto;aspect-ratio:400/360;max-height:50dvh;overflow:visible;flex:none;cursor:grab;touch-action:none}
+#bunny:active{cursor:grabbing}
 #bunny image{pointer-events:none}
-.caption{min-height:44px;margin:0;padding:2px 22px 0;text-align:center;font-size:15px;font-weight:700;color:var(--ink-soft);max-width:34ch;
+.caption{min-height:44px;margin:0;padding:10px 18px 0;text-align:center;font-size:15px;font-weight:700;color:var(--ink-soft);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .caption.you{color:var(--ink)}
-.caption.you::before{content:"Tú: ";color:var(--coral)}
+.caption.you::before{content:"Tú: ";color:var(--accent)}
 
-/* Sugerencias (solo al principio) */
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 2px;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 88%,transparent)}
+/* Sugerencias */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 4px;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 88%,transparent)}
 .chips::-webkit-scrollbar{display:none}
-.chip{flex:none;border:1px solid var(--ink-faint);background:rgba(3,12,20,.35);color:var(--ink);border-radius:20px;padding:8px 14px;font-size:14px;font-weight:700;min-height:40px}
-.chip:hover{border-color:var(--ink-soft)}
+.chip{flex:none;border:1px solid var(--ink-faint);background:var(--btn);color:var(--ink);border-radius:18px;padding:8px 14px;font-size:14px;font-weight:700;min-height:42px;box-shadow:0 4px 10px -8px rgba(42,30,28,.4)}
 
 /* Dock */
-.dock,.typer{display:flex;align-items:center;gap:12px;padding:12px 16px 16px}
-.talk{flex:1;height:64px;border-radius:32px;background:var(--coral);color:var(--cocoa);display:flex;align-items:center;justify-content:center;gap:10px;
-  font-weight:800;font-size:16px;box-shadow:0 8px 22px rgba(0,0,0,.25);transition:transform .25s var(--ease),background .2s,box-shadow .25s;touch-action:none;user-select:none;-webkit-user-select:none}
+.dock,.typer{display:flex;align-items:center;gap:12px;padding:10px 16px 14px}
+.talk{flex:1;height:64px;border-radius:24px;background:var(--talk);color:var(--talk-ink);display:flex;align-items:center;justify-content:center;gap:10px;
+  font-weight:800;font-size:16.5px;box-shadow:0 12px 24px -12px rgba(42,30,28,.6);transition:transform .25s var(--ease),background .2s,box-shadow .25s;touch-action:manipulation}
 .talk svg{width:24px;height:24px;flex:none}
-.talk.holding{transform:scale(1.04);background:var(--coral-hi);box-shadow:0 0 0 8px rgba(251,174,92,.22),0 10px 26px rgba(0,0,0,.3)}
+.talk:active{transform:scale(.97)}
+.talk.holding{background:var(--accent);color:#2A1E1C;box-shadow:0 0 0 8px rgba(255,122,89,.22),0 12px 24px -12px rgba(42,30,28,.6)}
 .talk:disabled{opacity:.55;cursor:default}
-.typer input{flex:1;height:56px;border-radius:28px;border:1px solid var(--ink-faint);background:rgba(3,12,20,.5);color:var(--ink);font:inherit;font-size:16px;padding:0 20px}
+.typer input{flex:1;height:56px;border-radius:20px;border:1px solid var(--ink-faint);background:var(--btn);color:var(--ink);font:inherit;font-weight:700;font-size:16px;padding:0 18px}
 .typer input::placeholder{color:var(--ink-soft)}
-.typer input:focus{outline:2px solid var(--coral);outline-offset:1px}
-.send{width:56px;height:56px;flex:none;border-radius:50%;background:var(--coral);color:var(--cocoa);display:grid;place-items:center}
+.typer input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.send{width:56px;height:56px;flex:none;border-radius:20px;background:var(--talk);color:var(--talk-ink);display:grid;place-items:center}
 .send svg{width:22px;height:22px}
 .send:disabled{opacity:.5}
 [hidden]{display:none!important}
 
 /* Hojas inferiores */
-.scrim{position:fixed;inset:0;z-index:5!important;background:rgba(0,0,0,.22);opacity:0;transition:opacity .3s}
+.scrim{position:fixed;inset:0;z-index:5;background:rgba(20,14,12,.18);opacity:0;transition:opacity .3s}
 .scrim.on{opacity:1}
-.sheet{position:fixed!important;left:0;right:0;bottom:0;z-index:6!important;height:min(60dvh,640px);background:var(--sheet);border-radius:28px 28px 0 0;
-  box-shadow:0 -12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .38s var(--ease);
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;height:min(62dvh,640px);background:var(--sheet);color:var(--ink);border-radius:30px 30px 0 0;
+  box-shadow:0 -16px 40px -10px rgba(42,30,28,.25);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .38s var(--ease);
   padding-bottom:env(safe-area-inset-bottom);max-width:640px;margin:0 auto}
 .sheet.open{transform:none}
-#bunny,.bubble-slot,.caption,.chips{transition:transform .45s var(--ease),opacity .3s ease}
-body.sheeted #bunny{transform:translateY(calc(-1 * min(26dvh,230px))) scale(.6)}
+.tank,#bunny,.bubble-slot,.caption,.chips{transition:transform .45s var(--ease),opacity .3s ease}
+body.sheeted #bunny{transform:translateY(calc(-1 * min(25dvh,230px))) scale(.62)}
 body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
-@media (prefers-reduced-motion:reduce){#bunny,.bubble-slot,.caption,.chips{transition:none}}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px 22px;position:relative}
 .sheet-head::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;border-radius:3px;background:var(--ink-faint);transform:translateX(-50%)}
-.sheet h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:22px;margin:18px 0 6px}
+.sheet h2{font-family:"Bricolage Grotesque",Nunito,sans-serif;font-weight:800;font-size:24px;letter-spacing:-.02em;margin:18px 0 6px}
 .sheet-body{flex:1;overflow-y:auto;padding:6px 18px 18px;scrollbar-width:thin;scrollbar-color:var(--ink-faint) transparent}
 .sheet-body::-webkit-scrollbar{width:6px}.sheet-body::-webkit-scrollbar-thumb{background:var(--ink-faint);border-radius:3px}
-.day{font-size:13px;font-weight:800;color:var(--ink-soft);text-align:center;margin:14px 0 6px}
-.msg{max-width:84%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.45;margin:4px 0;width:fit-content}
-.msg.user{margin-left:auto;background:var(--coral);color:var(--cocoa);border-bottom-right-radius:6px}
-.msg.model{background:rgba(255,255,255,.08);border-bottom-left-radius:6px}
+.day{font-size:13px;font-weight:800;color:var(--ink-soft);text-align:center;margin:16px 0 6px;text-transform:capitalize}
+.msg{max-width:84%;padding:10px 14px;border-radius:20px;font-size:15px;font-weight:600;line-height:1.45;margin:4px 0;width:fit-content}
+.msg.user{margin-left:auto;background:var(--accent);color:#2A1E1C;border-bottom-right-radius:6px}
+.msg.model{background:var(--ink-faint);border-bottom-left-radius:6px}
 .msg time{display:block;font-size:11px;opacity:.7;margin-top:2px;font-variant-numeric:tabular-nums}
-.empty{margin:40px auto;text-align:center;color:var(--ink-soft);max-width:28ch}
+.empty{margin:40px auto;text-align:center;color:var(--ink-soft);max-width:30ch;font-weight:600}
 .sheet-foot{padding:10px 18px 16px;display:flex;justify-content:center}
-.link{color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 10px}
+.link{color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 10px;font-weight:700}
 .field{margin:8px 0 22px}
 .field>span{display:block;font-size:14px;font-weight:800;color:var(--ink-soft);margin-bottom:8px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button{border:1px solid var(--ink-faint);border-radius:18px;padding:9px 16px;min-height:44px;font-weight:700}
-.seg button[aria-pressed=true]{background:var(--coral);color:var(--cocoa);border-color:var(--coral)}
-.hint{font-size:14px;color:var(--ink-soft);margin:8px 0 0}
-.primary{background:var(--ink);color:var(--cocoa);border-radius:22px;padding:11px 22px;font-weight:800;min-height:48px}
-@media (prefers-reduced-motion:reduce){.sheet,.bubble,.talk,.scrim{transition:none}}
-@media (min-height:760px){.caption{font-size:16px}}
-.ibtn{position:relative}
-.badge{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--coral);color:var(--cocoa);font-size:12px;font-weight:800;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
-.top:has(.timer) .mark{display:none}
-.top:has(.timer) .timers{position:static;transform:none;margin-right:auto;justify-content:flex-start;max-width:none}
-.item{display:flex;align-items:center;gap:12px;padding:10px 6px 10px 14px;border-radius:18px;background:rgba(255,255,255,.06);margin:6px 0}
-.item time{font-weight:800;color:var(--coral);font-variant-numeric:tabular-nums;flex:none}
+.seg button{border:1px solid var(--ink-faint);background:var(--btn);border-radius:16px;padding:9px 16px;min-height:44px;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--talk);color:var(--talk-ink);border-color:var(--talk)}
+.hint{font-size:14px;color:var(--ink-soft);margin:8px 0 0;font-weight:600}
+.primary{background:var(--talk);color:var(--talk-ink);border-radius:18px;padding:11px 22px;font-weight:800;min-height:48px}
+.item{display:flex;align-items:center;gap:12px;padding:10px 6px 10px 14px;border-radius:18px;background:var(--btn);border:1px solid var(--ink-faint);margin:6px 0}
+.item time{font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
 .item span{flex:1;font-weight:700;overflow-wrap:anywhere}
-.ibtn.small{width:40px;height:40px;background:none;border:0}
+.ibtn.small{width:40px;height:40px;background:none;border:0;box-shadow:none}
 .ibtn.small svg{width:16px;height:16px}
 .sheet-foot.notify{flex-direction:column;align-items:center;gap:10px;text-align:center}
 .sheet-foot.notify .hint{max-width:34ch;margin:0}
+@media (prefers-reduced-motion:reduce){.sheet,.bubble,.talk,.scrim,.tank,#bunny,.caption,.chips{transition:none}}
 </style>
 </head>
 <body data-tod="day">
-<canvas id="sea" aria-hidden="true"></canvas>
-
 <header class="top">
-  <span class="mark">Sea Bunny</span>
+  <div class="who"><span class="mark">Sea Bunny</span><span class="mood" id="moodLine"></span></div>
   <div class="timers" id="timers"></div>
   <button class="ibtn" id="dayBtn" aria-label="Tu día: recordatorios">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
@@ -160,58 +159,42 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
 
 <main class="stage" id="stage">
   <p class="sr" id="status" aria-live="polite">tranquilo</p>
-  <div class="bubble-slot"><div class="bubble hide" id="bubble" aria-live="polite"></div></div>
-  <svg id="bunny" viewBox="0 0 400 360" role="img" aria-label="Sea Bunny. Tócalo para hacerle mimos.">
-    <defs>
-      <radialGradient id="gRock" cx="0.45" cy="0.2" r="0.9"><stop offset="0" stop-color="#3B4A55"/><stop offset="1" stop-color="#16222B"/></radialGradient>
-      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
-      <clipPath id="mclip"><use href="#mcav"/></clipPath>
-      <linearGradient id="gBell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#E0A21F"/></linearGradient>
-    </defs>
-    <path id="rock" d="M40 352 C46 326 90 316 140 318 C176 314 226 312 262 316 C318 314 360 326 364 352 Z" fill="url(#gRock)"/>
-    <path d="M70 330 C120 322 280 320 332 330" stroke="rgba(255,255,255,.08)" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <g id="ripples" fill="none" stroke="#FFE3B8" stroke-width="2.5"></g>
-    <ellipse id="glow" cx="200" cy="322" rx="1" ry="1" fill="none"/>
-    <ellipse id="shadow" cx="200" cy="331" rx="118" ry="9" fill="#000" opacity=".45"/>
-    <g id="rig">
-      <g id="plume"><g class="petal"><g transform="rotate(152)"><image href="/parts/plume.webp" x="-88" y="-86" width="128" height="107"/></g></g></g>
-      <g id="earL"><image href="/parts/ear.webp" x="-36" y="-116" width="72" height="128"/></g>
-      <g id="earR"><g transform="scale(-1 1)"><image href="/parts/ear.webp" x="-36" y="-116" width="72" height="128"/></g></g>
-      <image id="body" href="/parts/body.webp" x="62" y="108.5" width="276" height="227.5"/>
-      <g id="face">
-        <ellipse id="blushL" cx="160" cy="250" rx="16" ry="9" fill="#F59AAA" filter="url(#soft)"/>
-        <ellipse id="blushR" cx="276" cy="248" rx="16" ry="9" fill="#F59AAA" filter="url(#soft)"/>
-        <g id="eyes">
-          <g id="eyeL"><g class="open"><ellipse rx="11.5" ry="12.8" fill="#221617"/><ellipse cx="-3.6" cy="-4.6" rx="4" ry="4.6" fill="#fff" opacity=".92"/><circle cx="3.4" cy="4.4" r="1.7" fill="#fff" opacity=".55"/></g>
-            <path class="happy" d="M-12 5 Q0 -12 12 5" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <path class="closed" d="M-12 -3 Q0 10 12 -3" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <path class="half" d="M-12 -2 L12 -2 Q12 12 0 12 Q-12 12 -12 -2 Z" fill="#221617"/></g>
-          <g id="eyeR"><g class="open"><ellipse rx="11.5" ry="12.8" fill="#221617"/><ellipse cx="-3.6" cy="-4.6" rx="4" ry="4.6" fill="#fff" opacity=".92"/><circle cx="3.4" cy="4.4" r="1.7" fill="#fff" opacity=".55"/></g>
-            <path class="happy" d="M-12 5 Q0 -12 12 5" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <path class="closed" d="M-12 -3 Q0 10 12 -3" stroke="#2A1A1C" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <path class="half" d="M-12 -2 L12 -2 Q12 12 0 12 Q-12 12 -12 -2 Z" fill="#221617"/></g>
+  <div class="tank" id="tank">
+    <canvas id="sea" aria-hidden="true"></canvas>
+    <div class="bubble-slot"><div class="bubble hide" id="bubble" aria-live="polite"></div></div>
+    <svg id="bunny" viewBox="0 0 400 360" role="img" aria-label="Sea Bunny. Acarícialo con el dedo o tócalo.">
+      <defs>
+        <radialGradient id="gPeb" cx="0.5" cy="0.2" r="0.85"><stop offset="0" style="stop-color:var(--pebble-hi)"/><stop offset="1" style="stop-color:var(--pebble)"/></radialGradient>
+        <linearGradient id="gBell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#E0A21F"/></linearGradient>
+        <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <ellipse id="rock" cx="200" cy="346" rx="176" ry="26" fill="url(#gPeb)"/>
+      <g id="ripples" fill="none" stroke="#FFFFFF" stroke-width="2.5"></g>
+      <ellipse id="shadow" cx="200" cy="337" rx="124" ry="10" fill="#2A1E1C" opacity=".22" filter="url(#soft)"/>
+      <g id="rig">
+        <g id="accBack"></g>
+        <g id="plume"><image href="/parts/plume.webp" x="-75" y="-92" width="150" height="96"/></g>
+        <g id="earL"><image href="/parts/ear.webp" x="-33" y="-130" width="66" height="130"/></g>
+        <g id="earR"><g transform="scale(-1 1)"><image href="/parts/ear.webp" x="-33" y="-130" width="66" height="130"/></g></g>
+        <image id="body" href="/parts/body.webp" x="55" y="100" width="290" height="235"/>
+        <g id="face">
+          <image id="blushL" href="/parts/x-blush.webp" x="146" y="238" width="32" height="17"/>
+          <image id="blushR" href="/parts/x-blush.webp" x="292" y="236" width="32" height="17"/>
+          <g id="eyeL"></g><g id="eyeR"></g><g id="mouth"></g>
         </g>
-        <g id="mouth">
-          <path class="m-dash" d="M-4.5 0 L4.5 0" stroke="#4A2A2C" stroke-width="4" stroke-linecap="round"/>
-          <path class="m-smile" d="M-8 -2.5 Q0 7 8 -2.5" stroke="#4A2A2C" stroke-width="4" fill="none" stroke-linecap="round"/>
-          <path class="m-frown" d="M-7.5 3.5 Q0 -4.5 7.5 3.5" stroke="#4A2A2C" stroke-width="4" fill="none" stroke-linecap="round"/>
-          <path class="m-wavy" d="M-9.5 0.5 Q-4.75 -4.5 0 0.5 T9.5 0.5" stroke="#4A2A2C" stroke-width="3.6" fill="none" stroke-linecap="round"/>
-          <ellipse class="m-open" id="mcav" rx="6" ry="6" fill="#5B2A2F"/>
-          <ellipse class="m-open" cx="0" cy="5" rx="7" ry="4.5" fill="#F08C98" clip-path="url(#mclip)"/>
-        </g>
+        <g id="accNeck"></g><g id="accFace"></g><g id="accHead"></g><g id="accHand"></g>
       </g>
-    </g>
-    <g id="fx"></g>
-  </svg>
-  <p class="caption" id="caption">Toca el botón para hablarle</p>
+      <g id="fx"></g>
+      <g id="hearts"></g>
+    </svg>
+  </div>
+  <p class="caption" id="caption">Acarícialo con el dedo</p>
 </main>
 
 <div class="chips" id="chips">
   <button class="chip">¿Qué tiempo hace hoy en Milán?</button>
   <button class="chip">Recuérdame en una hora beber agua</button>
   <button class="chip">¿Cómo quedó el último partido del Real Madrid?</button>
-  <button class="chip">Pon un temporizador de 10 minutos</button>
-  <button class="chip">Dame una idea para cenar</button>
   <button class="chip">Cuéntame algo curioso del mar</button>
 </div>
 
@@ -272,7 +255,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   </div>
 </section>
 
-<script src="/app.js?v=6"></script>
+<script src="/app.js?v=7"></script>
 <script src="/install.js"></script>
 </body>
 </html>

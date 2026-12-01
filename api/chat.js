@@ -25,7 +25,7 @@ Lo que tiene apuntado ahora mismo:
 ${list}
 
 Responde SOLO con un objeto JSON, sin texto fuera de él:
-{"reply": "lo que dices", "search": null, "emotion": "happy|neutral|surprised|confused|sleepy|sad|thinking", "action": null}
+{"reply": "lo que dices", "search": null, "emotion": "happy|love|excited|neutral|surprised|confused|sleepy|sad|angry|hungry|thinking", "action": null}
 Usa "action" cuando el usuario quiera que hagas algo:
 - temporizador ("pon 10 minutos"): {"type": "timer", "seconds": 600, "label": "pasta"}
 - recordatorio o alarma a una hora o día ("recuérdame mañana a las 9 llamar a Marco", "despiértame a las 7"): {"type": "reminder", "at": "2026-12-02T09:00", "label": "Llamar a Marco"}. "at" es la fecha y hora LOCAL del usuario en formato ISO sin zona, calculada a partir de la fecha actual. Si no dice hora, elige una razonable (por ejemplo las 9:00) y díselo.

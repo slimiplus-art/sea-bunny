@@ -1,17 +1,18 @@
-/* Sea Bunny — tu amiguito en un rincón de mar.
-   Personaje por piezas animadas con muelles, mundo marino que cambia con la hora,
-   mantener pulsado para hablar y bocadillo sincronizado con la voz. */
+/* Sea Bunny — tu amiguito en un acuario de bolsillo.
+   Personaje por piezas (cuerpo, orejas, penacho, ojos, bocas, accesorios) movidas con muelles.
+   Se le puede acariciar, reacciona a la inclinación del móvil, al tiempo y a la hora del día. */
 (() => {
   'use strict';
 
   const $ = id => document.getElementById(id);
-  const svg = $('bunny'), rig = $('rig'), earL = $('earL'), earR = $('earR');
-  const eyeL = $('eyeL'), eyeR = $('eyeR'), mouth = $('mouth'), fx = $('fx');
-  const petals = [...document.querySelectorAll('.petal')];
+  const svg = $('bunny'), rig = $('rig'), earL = $('earL'), earR = $('earR'), plume = $('plume');
+  const eyeL = $('eyeL'), eyeR = $('eyeR'), mouth = $('mouth'), fx = $('fx'), heartsG = $('hearts');
   const blushL = $('blushL'), blushR = $('blushR'), shadow = $('shadow');
   const bubble = $('bubble'), caption = $('caption'), statusEl = $('status'), input = $('text');
-  const talkBtn = $('talk'), talkLabel = $('talkLabel');
+  const talkBtn = $('talk'), talkLabel = $('talkLabel'), moodLine = $('moodLine');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NS = 'http://www.w3.org/2000/svg';
+  const DIMS = {"a-beanie":[242,220],"a-bib":[202,184],"a-book":[268,224],"a-cake":[194,186],"a-chef":[210,196],"a-cocoa":[188,210],"a-dumbbell":[268,150],"a-earmuffs":[284,222],"a-headphones":[256,240],"a-icecream":[170,238],"a-nightcap":[278,206],"a-partyhat":[156,230],"a-raincoat":[282,274],"a-scarf":[260,236],"a-sunglasses":[222,112],"a-sunhat":[252,166],"a-umbrella":[270,256],"e-big-l":[102,100],"e-big-r":[102,100],"e-dizzy-l":[98,98],"e-dizzy-r":[92,98],"e-half-l":[78,68],"e-half-r":[76,66],"e-happy-l":[106,62],"e-happy-r":[104,62],"e-heart-l":[94,90],"e-heart-r":[90,90],"e-look-l":[104,90],"e-look-r":[102,92],"e-open-l":[104,106],"e-open-r":[102,104],"e-side-l":[102,96],"e-side-r":[106,100],"e-sleep-l":[110,64],"e-sleep-r":[112,62],"e-star-l":[78,82],"e-star-r":[88,88],"e-tear":[106,112],"e-wink":[72,78],"e-worry-l":[78,90],"e-worry-r":[76,90],"m-blep":[96,78],"m-cat":[108,42],"m-dash":[80,32],"m-frown":[112,56],"m-grin":[122,76],"m-kiss":[54,100],"m-laugh":[134,108],"m-o":[66,62],"m-shout":[136,130],"m-smile":[126,60],"m-talk":[140,130],"m-wavy":[140,50],"m-wobble":[136,46],"x-anger":[138,134],"x-blush":[90,80],"x-blush2":[176,116],"x-bubble":[66,64],"x-excl":[70,138],"x-heart-s":[88,76],"x-heart":[140,112],"x-note":[92,118],"x-question":[100,142],"x-sparkle":[72,80],"x-sparkles":[160,108],"x-star":[92,90],"x-sweat":[72,100],"x-tear":[82,112],"x-zzz":[190,154]};
 
   // ---------- Almacenamiento ----------
   const store = {
@@ -19,10 +20,10 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
   const settings = Object.assign({ voice: 'bunny', lang: 'es-ES' }, store.get('sb_settings', {}));
-  if (settings.voice !== 'off') settings.voice = 'bunny'; // ya no hay voz humana: idioma bunny o silencio
+  if (settings.voice !== 'off') settings.voice = 'bunny'; // idioma bunny o silencio
   let history = store.get('sb_history', []);
 
-  // ---------- Hora del día: cambia el color del mar ----------
+  // ---------- Hora del día: cambia el agua del acuario ----------
   function timeOfDay(h = new Date().getHours()) {
     if (h >= 6 && h < 9) return 'dawn';
     if (h >= 9 && h < 18) return 'day';
@@ -33,7 +34,7 @@
     const tod = timeOfDay();
     if (document.body.dataset.tod !== tod) document.body.dataset.tod = tod;
     const meta = document.querySelector('meta[name=theme-color]');
-    if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--sea-top').trim() || '#071626';
+    if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--paper').trim() || '#FFF6EA';
   }
 
   // ---------- Muelles ----------
@@ -46,140 +47,182 @@
     }
   }
 
-  // ---------- Emociones ----------
+  // ---------- Emociones: cada una es una cara (ojos + boca), postura y efectos ----------
+  // ojos: open side happy sleep look big star heart dizzy half worry squeeze tear
   const MOODS = {
-    idle:         { label: 'tranquilo',  ears: [-14, 10], len: 1,    eyes: 'open',     size: 1,    mouth: 'dash',  tilt: 0,  blush: .35, hop: 0,  fx: null,       breath: [1, 3.2],   plume: [4, 1.6] },
-    listening:    { label: 'te escucho', ears: [-4, 2],   len: 1.13, eyes: 'open',     size: 1.14, mouth: 'dash',  tilt: 0,  blush: .45, hop: 0,  fx: null,       breath: [1, 2.4],   plume: [6, 2.2], squash: .03 },
-    thinking:     { label: 'pensando',   ears: [-20, 16], len: 1,    eyes: 'open',     size: 1,    mouth: 'dash',  tilt: -3, blush: .3,  hop: 0,  fx: 'dots',     breath: [.8, 3.4],  plume: [3, 1.2], look: [.8, -.9] },
-    talking:      { label: 'hablando',   ears: [-12, 8],  len: 1.03, eyes: 'open',     size: 1.04, mouth: 'talk',  tilt: 0,  blush: .5,  hop: 0,  fx: null,       breath: [.6, 2.4],  plume: [6, 2.6] },
-    happy:        { label: 'contento',   ears: [-8, 5],   len: 1.06, eyes: 'happy',    size: 1,    mouth: 'smile', tilt: 0,  blush: .75, hop: 1,  fx: 'lines',    breath: [1, 2.4],   plume: [10, 4] },
-    notification: { label: 'sorprendido',ears: [-2, 1],   len: 1.16, eyes: 'open',     size: 1.24, mouth: 'o',     tilt: 0,  blush: .5,  hop: .6, fx: 'spark',    breath: [1, 2],     plume: [9, 3.6] },
-    reminder:     { label: 'aviso',      ears: [-8, 6],   len: 1.08, eyes: 'happy',    size: 1,    mouth: 'smile', tilt: 0,  blush: .6,  hop: .5, fx: 'bell',     breath: [1, 2.2],   plume: [9, 3.4] },
-    sleeping:     { label: 'durmiendo',  ears: [-30, 24], len: .95,  eyes: 'closed',   size: 1,    mouth: 'dash',  tilt: 0,  blush: .3,  hop: 0,  fx: 'zzz',      breath: [1.8, 4.8], plume: [2, .7], squash: .04 },
-    low_battery:  { label: 'cansado',    ears: [-38, 32], len: .92,  eyes: 'half',     size: 1,    mouth: 'frown', tilt: 0,  blush: .15, hop: 0,  fx: 'battery',  breath: [1.4, 4.4], plume: [2, .8], squash: .03 },
-    confused:     { label: 'confundido', ears: [-28, 4],  len: 1,    eyes: 'confused', size: 1,    mouth: 'wavy',  tilt: 7,  blush: .3,  hop: 0,  fx: 'question', breath: [1, 3],     plume: [5, 2] },
+    idle:         { label: 'tranquilo',   eyes: 'open',    mouth: 'smile',  ears: [-6, 7],   len: 1,    blush: .45, hop: 0,  fx: null,       breath: [1, 3.2],   plume: [4, 1.6] },
+    listening:    { label: 'te escucha',  eyes: 'big',     mouth: 'o',      ears: [0, 1],    len: 1.12, blush: .5,  hop: 0,  fx: null,       breath: [1, 2.4],   plume: [6, 2.2], squash: .03 },
+    thinking:     { label: 'pensando',    eyes: 'look',    mouth: 'wobble', ears: [-12, 14], len: 1,    blush: .35, hop: 0,  fx: 'dots',     breath: [.8, 3.4],  plume: [3, 1.2], tilt: -3 },
+    talking:      { label: 'hablando',    eyes: 'open',    mouth: 'talk',   ears: [-5, 6],   len: 1.03, blush: .55, hop: 0,  fx: null,       breath: [.6, 2.4],  plume: [6, 2.6] },
+    happy:        { label: 'contento',    eyes: 'happy',   mouth: 'laugh',  ears: [-3, 4],   len: 1.06, blush: .8,  hop: 1,  fx: 'sparkles', breath: [1, 2.4],   plume: [10, 4] },
+    loved:        { label: 'en las nubes',eyes: 'sleep',   mouth: 'cat',    ears: [-18, 20], len: .97,  blush: 1,   hop: 0,  fx: null,       breath: [1.2, 2.6], plume: [8, 2.4], squash: .05 },
+    excited:      { label: 'emocionado',  eyes: 'star',    mouth: 'laugh',  ears: [0, 0],    len: 1.12, blush: .8,  hop: 1.2,fx: 'sparkles', breath: [1, 2],     plume: [12, 5] },
+    notification: { label: 'sorprendido', eyes: 'big',     mouth: 'shout',  ears: [2, -2],   len: 1.16, blush: .5,  hop: .6, fx: 'excl',     breath: [1, 2],     plume: [9, 3.6] },
+    reminder:     { label: 'te avisa',    eyes: 'star',    mouth: 'grin',   ears: [-2, 3],   len: 1.08, blush: .6,  hop: .5, fx: 'bell',     breath: [1, 2.2],   plume: [9, 3.4] },
+    sleeping:     { label: 'durmiendo',   eyes: 'sleep',   mouth: 'dash',   ears: [-26, 28], len: .94,  blush: .35, hop: 0,  fx: 'zzz',      breath: [1.8, 4.8], plume: [2, .7], squash: .04 },
+    low_battery:  { label: 'cansado',     eyes: 'half',    mouth: 'frown',  ears: [-34, 36], len: .92,  blush: .2,  hop: 0,  fx: 'sweat',    breath: [1.4, 4.4], plume: [2, .8], squash: .03 },
+    confused:     { label: 'mareado',     eyes: 'dizzy',   mouth: 'wavy',   ears: [-22, 4],  len: 1,    blush: .35, hop: 0,  fx: 'question', breath: [1, 3],     plume: [5, 2], tilt: 6 },
+    sad:          { label: 'triste',      eyes: 'worry',   mouth: 'frown',  ears: [-30, 32], len: .94,  blush: .3,  hop: 0,  fx: 'tear',     breath: [1.2, 4],   plume: [2, .8], squash: .02 },
+    grumpy:       { label: 'enfurruñado', eyes: 'squeeze', mouth: 'wobble', ears: [6, -6],   len: 1.1,  blush: .7,  hop: 0,  fx: 'anger',    breath: [1, 1.6],   plume: [10, 6] },
+    hungry:       { label: 'con hambre',  eyes: 'big',     mouth: 'blep',   ears: [-8, 10],  len: 1.04, blush: .55, hop: .3, fx: null,       breath: [1, 2.6],   plume: [6, 2.4] },
+    cold:         { label: 'con frío',    eyes: 'worry',    mouth: 'wobble', ears: [-16, 18], len: .97,  blush: .7,  hop: 0,  fx: null,       breath: [1, 2],     plume: [3, 1], shiver: 1.4 },
+    bored:        { label: 'aburrido',    eyes: 'half',    mouth: 'dash',   ears: [-20, 22], len: .97,  blush: .35, hop: 0,  fx: null,       breath: [1.3, 4.2], plume: [2, .8] },
   };
-  const EMOTION = { happy: 'happy', surprised: 'notification', confused: 'confused', sleepy: 'sleeping', sad: 'low_battery', tired: 'low_battery', thinking: 'thinking', neutral: 'idle' };
+  const EMOTION = { happy: 'happy', love: 'loved', loved: 'loved', excited: 'excited', surprised: 'notification', confused: 'confused', sleepy: 'sleeping', sad: 'sad', angry: 'grumpy', tired: 'low_battery', thinking: 'thinking', hungry: 'hungry', neutral: 'idle' };
 
   let mood = 'idle', busy = false, listening = false;
   let restTimer = null, tempTimer = null;
 
   const S = {
-    earL: new Spring(-14, .12, .78), earR: new Spring(10, .12, .78), len: new Spring(1, .12, .7),
-    tilt: new Spring(0, .06, .8), squash: new Spring(0, .2, .62),
+    earL: new Spring(-6, .12, .78), earR: new Spring(7, .12, .78), len: new Spring(1, .12, .7),
+    tilt: new Spring(0, .06, .8), squash: new Spring(0, .2, .62), lean: new Spring(0, .1, .74),
+    x: new Spring(0, .05, .8), plume: new Spring(0, .08, .72),
     lookX: new Spring(0, .1, .7), lookY: new Spring(0, .1, .7), size: new Spring(1, .15, .7),
-    blush: new Spring(.35, .08, .7), talk: new Spring(0, .35, .55),
+    blush: new Spring(.45, .08, .7), talk: new Spring(0, .35, .55),
   };
   let pointer = { x: 0, y: 0, at: -99 };
   let glance = { x: 0, y: 0, until: -1 };
+  let tiltIn = { x: 0, y: 0, at: -99 };
   let nextBlink = 1.5, blinkStart = -1, doubleBlink = false;
   let hopStart = -9, plumeBoostUntil = -1, nextIdle = 4;
   let prevY = 0, lastT = 0, fxEls = [];
   let speakingUntil = 0, syllables = [];
+  let faceOverride = null;   // { eyes, mouth, until } para gestos rápidos (bostezo, blep…)
+  let act = null;            // { name, t0, dur } comportamiento en curso
+  let leanTarget = 0, petting = false;
 
-  function showOnly(group, cls) {
-    for (const el of group.children) el.style.display = el.classList.contains(cls) ? '' : 'none';
+  // ---------- Cara: ojos y boca son imágenes que se cambian ----------
+  const EYE_SCALE = .385, MOUTH_SCALE = .16;
+  const EYES = {
+    open: ['e-open-l', 'e-open-r'], side: ['e-side-l', 'e-side-r'], happy: ['e-happy-l', 'e-happy-r'],
+    sleep: ['e-sleep-l', 'e-sleep-r'], look: ['e-look-l', 'e-look-r'], big: ['e-big-l', 'e-big-r'],
+    star: ['e-star-l', 'e-star-r'], heart: ['e-heart-l', 'e-heart-r'], dizzy: ['e-dizzy-l', 'e-dizzy-r'],
+    half: ['e-half-l', 'e-half-r'], worry: ['e-worry-l', 'e-worry-r'],
+    squeeze: ['e-wink', 'e-wink'], tear: ['e-tear', 'e-open-r'],
+  };
+  const NO_BLINK = new Set(['happy', 'sleep', 'squeeze', 'dizzy', 'heart', 'star']);
+  function mkImage(parent, cls) { const i = document.createElementNS(NS, 'image'); if (cls) i.setAttribute('class', cls); parent.appendChild(i); return i; }
+  const eyeImgL = mkImage(eyeL), eyeImgR = mkImage(eyeR), mouthImg = mkImage(mouth);
+  function setPart(img, name, scale, mirror) {
+    if (img.dataset.name === name + (mirror ? '|m' : '')) return;
+    img.dataset.name = name + (mirror ? '|m' : '');
+    const d = DIMS[name] || [40, 40];
+    const w = d[0] * scale, h = d[1] * scale;
+    img.setAttribute('href', '/parts/' + name + '.webp');
+    img.setAttribute('width', w.toFixed(1)); img.setAttribute('height', h.toFixed(1));
+    img.setAttribute('x', (-w / 2).toFixed(1)); img.setAttribute('y', (-h / 2).toFixed(1));
+    img.setAttribute('transform', mirror ? 'scale(-1 1)' : '');
   }
+  let curEyes = '', curMouth = '';
+  function setFace(eyes, mouthName) {
+    if (eyes !== curEyes) {
+      curEyes = eyes;
+      const pair = EYES[eyes] || EYES.open;
+      setPart(eyeImgL, pair[0], EYE_SCALE, false);
+      // los ojos "><" usan la misma pieza girada
+      setPart(eyeImgR, pair[1], EYE_SCALE, eyes === 'squeeze');
+    }
+    if (mouthName !== curMouth) { curMouth = mouthName; setPart(mouthImg, 'm-' + mouthName, MOUTH_SCALE, false); }
+  }
+
   function setMood(m) {
     if (!MOODS[m]) m = 'idle';
     mood = m;
     const c = MOODS[m];
     statusEl.textContent = 'Sea Bunny está ' + c.label;
-    const eyeShape = c.eyes === 'confused' ? 'open' : c.eyes;
-    showOnly(eyeL, eyeShape);
-    showOnly(eyeR, eyeShape);
-    showOnly(mouth, { dash: 'm-dash', smile: 'm-smile', frown: 'm-frown', wavy: 'm-wavy', o: 'm-open', talk: 'm-open' }[c.mouth]);
+    paintMoodLine();
     buildFx(c.fx);
   }
 
-  // ---------- Efectos ----------
-  const NS = 'http://www.w3.org/2000/svg';
+  // ---------- Efectos alrededor de la cabeza ----------
   function el(tag, attrs, parent) {
     const e = document.createElementNS(NS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
     (parent || fx).appendChild(e);
     return e;
   }
+  function img(name, w, parent) {
+    const d = DIMS[name] || [40, 40], h = w * d[1] / d[0];
+    const g = el('g', {}, parent);
+    el('image', { href: '/parts/' + name + '.webp', width: w, height: h.toFixed(1), x: -w / 2, y: (-h / 2).toFixed(1) }, g);
+    return g;
+  }
   function buildFx(kind) {
     fx.textContent = '';
     fxEls = [];
-    if (kind === 'zzz') {
-      for (let i = 0; i < 3; i++) { const t = el('text', { 'font-family': 'Fredoka, Nunito, sans-serif', 'font-weight': 600, fill: '#C9C2DA' }); t.textContent = 'z'; fxEls.push(t); }
-    } else if (kind === 'question') {
-      const t = el('text', { 'font-family': 'Fredoka, Nunito, sans-serif', 'font-weight': 600, 'font-size': 60, fill: '#B8CCEB', 'text-anchor': 'middle' }); t.textContent = '?'; fxEls.push(t);
-    } else if (kind === 'spark') {
-      fxEls.push(el('path', { d: 'M0 -16 C2 -4 4 -2 16 0 C4 2 2 4 0 16 C-2 4 -4 2 -16 0 C-4 -2 -2 -4 0 -16 Z', fill: '#FFC24D' }));
-      fxEls.push(el('path', { d: 'M0 -8 C1 -2 2 -1 8 0 C2 1 1 2 0 8 C-1 2 -2 1 -8 0 C-2 -1 -1 -2 0 -8 Z', fill: '#FFE3A1' }));
-    } else if (kind === 'lines') {
-      fxEls.push(el('line', { x1: 0, y1: -14, x2: 0, y2: 8, stroke: '#FBAE5C', 'stroke-width': 7, 'stroke-linecap': 'round' }));
-      fxEls.push(el('line', { x1: 0, y1: -8, x2: 0, y2: 6, stroke: '#FBAE5C', 'stroke-width': 7, 'stroke-linecap': 'round' }));
-    } else if (kind === 'dots') {
-      [5, 8, 12].forEach(r => fxEls.push(el('circle', { r, fill: '#FBF3E6' })));
+    if (kind === 'zzz') fxEls.push(img('x-zzz', 58));
+    else if (kind === 'question') fxEls.push(img('x-question', 30));
+    else if (kind === 'excl') fxEls.push(img('x-excl', 18));
+    else if (kind === 'sparkles') fxEls.push(img('x-sparkles', 56));
+    else if (kind === 'anger') fxEls.push(img('x-anger', 34));
+    else if (kind === 'sweat') fxEls.push(img('x-sweat', 18));
+    else if (kind === 'tear') fxEls.push(img('x-tear', 14));
+    else if (kind === 'note') fxEls.push(img('x-note', 28));
+    else if (kind === 'dots') {
+      [5, 8, 12].forEach(r => fxEls.push(el('circle', { r, fill: '#FFFFFF', stroke: 'rgba(42,30,28,.12)', 'stroke-width': 1.5 })));
     } else if (kind === 'bell') {
       const g = el('g', {});
       el('circle', { cx: 0, cy: -18, r: 3.5, fill: 'none', stroke: '#E0A21F', 'stroke-width': 2.5 }, g);
       el('path', { d: 'M-14 8 C-14 -6 -9 -16 0 -16 C9 -16 14 -6 14 8 L19 13 L-19 13 Z', fill: 'url(#gBell)' }, g);
       el('circle', { cx: 0, cy: 16, r: 4.5, fill: '#C98A12' }, g);
       fxEls.push(g);
-    } else if (kind === 'battery') {
-      const g = el('g', { transform: 'translate(282 96)' });
-      el('rect', { x: 0, y: 0, width: 44, height: 22, rx: 5, fill: 'none', stroke: '#CFC6BE', 'stroke-width': 3 }, g);
-      el('rect', { x: 45, y: 7, width: 4, height: 8, rx: 1.5, fill: '#CFC6BE' }, g);
-      fxEls.push(el('rect', { x: 5, y: 5, width: 9, height: 12, rx: 2, fill: '#E5534B' }, g));
     }
   }
   function animateFx(kind, t) {
-    if (!kind) return;
-    if (kind === 'zzz') {
-      fxEls.forEach((e, i) => {
-        const p = (t * .3 + i / 3) % 1;
-        e.setAttribute('x', 284 + p * 44 + Math.sin(p * 6) * 4);
-        e.setAttribute('y', 150 - p * 92);
-        e.setAttribute('font-size', 16 + p * 18);
-        e.setAttribute('opacity', Math.sin(p * Math.PI).toFixed(2));
-      });
-    } else if (kind === 'question') {
-      fxEls[0].setAttribute('transform', `translate(306 ${122 + Math.sin(t * 2.4) * 5}) rotate(${Math.sin(t * 1.7) * 9})`);
-    } else if (kind === 'spark') {
-      const s = 1 + Math.sin(t * 6) * .18;
-      fxEls[0].setAttribute('transform', `translate(308 112) rotate(${t * 40}) scale(${s})`);
-      fxEls[1].setAttribute('transform', `translate(334 140) rotate(${-t * 60}) scale(${2 - s})`);
-    } else if (kind === 'lines') {
-      const o = .55 + Math.sin(t * 7) * .45;
-      fxEls[0].setAttribute('transform', 'translate(300 118) rotate(18)');
-      fxEls[1].setAttribute('transform', 'translate(322 140) rotate(55)');
-      fxEls.forEach(e => e.setAttribute('opacity', o.toFixed(2)));
-    } else if (kind === 'dots') {
-      const pos = [[288, 128], [306, 104], [330, 76]];
-      fxEls.forEach((e, i) => {
+    if (!kind || !fxEls.length) return;
+    const e = fxEls[0];
+    if (kind === 'zzz') e.setAttribute('transform', `translate(${318 + Math.sin(t * 1.2) * 5} ${70 - (t * 8 % 14)}) scale(${.9 + Math.sin(t * 1.6) * .08})`), e.setAttribute('opacity', (.75 + Math.sin(t * 1.6) * .25).toFixed(2));
+    else if (kind === 'question') e.setAttribute('transform', `translate(318 ${92 + Math.sin(t * 2.4) * 5}) rotate(${Math.sin(t * 1.7) * 10})`);
+    else if (kind === 'excl') e.setAttribute('transform', `translate(316 ${88 + Math.abs(Math.sin(t * 7)) * -8}) rotate(${Math.sin(t * 9) * 8})`);
+    else if (kind === 'sparkles') e.setAttribute('transform', `translate(318 96) rotate(${Math.sin(t * 2) * 8}) scale(${1 + Math.sin(t * 6) * .12})`), e.setAttribute('opacity', (.7 + Math.sin(t * 6) * .3).toFixed(2));
+    else if (kind === 'anger') e.setAttribute('transform', `translate(312 106) scale(${1 + Math.abs(Math.sin(t * 8)) * .18})`);
+    else if (kind === 'sweat') e.setAttribute('transform', `translate(312 ${128 + (t * 14 % 22)})`), e.setAttribute('opacity', (1 - (t * 14 % 22) / 22).toFixed(2));
+    else if (kind === 'tear') e.setAttribute('transform', `translate(176 ${238 + (t * 18 % 30)})`), e.setAttribute('opacity', (1 - (t * 18 % 30) / 30).toFixed(2));
+    else if (kind === 'note') e.setAttribute('transform', `translate(${316 + Math.sin(t * 2) * 6} ${96 - (t * 10 % 20)}) rotate(${Math.sin(t * 3) * 12})`);
+    else if (kind === 'dots') {
+      const pos = [[300, 118], [318, 96], [340, 70]];
+      fxEls.forEach((d, i) => {
         const p = ((t * .9 - i * .22) % 1 + 1) % 1;
         const on = p < .7 ? Math.min(1, p * 5) : Math.max(0, 1 - (p - .7) * 4);
-        e.setAttribute('cx', pos[i][0]); e.setAttribute('cy', pos[i][1] + Math.sin(t * 2 + i) * 2);
-        e.setAttribute('opacity', on.toFixed(2));
+        d.setAttribute('cx', pos[i][0]); d.setAttribute('cy', pos[i][1] + Math.sin(t * 2 + i) * 2);
+        d.setAttribute('opacity', on.toFixed(2));
       });
-    } else if (kind === 'bell') {
-      fxEls[0].setAttribute('transform', `translate(308 112) rotate(${Math.sin(t * 9) * 22})`);
-    } else if (kind === 'battery') {
-      fxEls[0].setAttribute('opacity', (Math.sin(t * 3) > 0 ? 1 : .25));
+    } else if (kind === 'bell') e.setAttribute('transform', `translate(318 100) rotate(${Math.sin(t * 9) * 22})`);
+  }
+
+  // Corazones que salen al acariciarlo
+  const hearts = [];
+  function spawnHeart(x, y, big) {
+    if (reduced && hearts.length > 2) return;
+    const g = img(big ? 'x-heart' : 'x-heart-s', big ? 46 : 30, heartsG);
+    hearts.push({ g, x, y, vx: (Math.random() - .5) * 1.2, vy: -1.4 - Math.random(), life: 1, rot: (Math.random() - .5) * 30 });
+  }
+  function animateHearts(f) {
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const h = hearts[i];
+      h.x += h.vx * f; h.y += h.vy * f; h.vy *= .985; h.life -= .016 * f;
+      if (h.life <= 0) { h.g.remove(); hearts.splice(i, 1); continue; }
+      const s = .6 + Math.min(1, (1 - h.life) * 5) * .4;
+      h.g.setAttribute('transform', `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)}) rotate(${h.rot.toFixed(1)}) scale(${s.toFixed(2)})`);
+      h.g.setAttribute('opacity', Math.min(1, h.life * 2).toFixed(2));
     }
   }
 
   // Ondas en el agua mientras le hablas
   const ripplesG = $('ripples');
-  const rippleEls = [0, 1, 2].map(() => el('ellipse', { cx: 200, cy: 330, rx: 0, ry: 0, opacity: 0 }, ripplesG));
+  const rippleEls = [0, 1, 2].map(() => el('ellipse', { cx: 200, cy: 336, rx: 0, ry: 0, opacity: 0 }, ripplesG));
   function animateRipples(t) {
     rippleEls.forEach((e, i) => {
       if (!listening) { e.setAttribute('opacity', 0); return; }
       const p = ((t * .7 + i / 3) % 1);
-      e.setAttribute('rx', (120 + p * 120).toFixed(1));
-      e.setAttribute('ry', (10 + p * 14).toFixed(1));
-      e.setAttribute('opacity', ((1 - p) * .55).toFixed(2));
+      e.setAttribute('rx', (130 + p * 110).toFixed(1));
+      e.setAttribute('ry', (10 + p * 12).toFixed(1));
+      e.setAttribute('opacity', ((1 - p) * .6).toFixed(2));
     });
   }
 
   // ---------- Bucle del personaje ----------
-  const BASE = { earL: [172, 142], earR: [238, 138], plume: [130, 164], eyeL: [180, 222], eyeR: [254, 220], mouth: [217, 244] };
-  const PETAL_ANGLES = [-152, -126, -100, -74, -48];
+  const BASE = { earL: [190, 160], earR: [268, 160], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
 
   function frame(ms) {
     const t = ms / 1000;
@@ -189,20 +232,34 @@
     const c = MOODS[mood];
     const m = reduced ? .25 : 1;
 
+    // respiración + aplastar/estirar
     const br = Math.sin(t * Math.PI * 2 / c.breath[1]) * c.breath[0] * m;
     let sx = 1 - br * .012, sy = 1 + br * .022 - (c.squash || 0);
     const sq = S.squash.step(0, f);
     sx *= 1 + sq; sy *= 1 - sq;
 
-    let y = 0;
+    let y = 0, xOff = 0;
     if (c.hop) {
       const p = (t * 1.5) % 1;
       y -= Math.sin(p * Math.PI) * 16 * c.hop * m;
       if (p < .06 || p > .94) sy -= .035 * c.hop;
     }
     const hp = (t - hopStart) / .45;
-    if (hp >= 0 && hp <= 1) y -= Math.sin(hp * Math.PI) * 20 * m;
+    if (hp >= 0 && hp <= 1) y -= Math.sin(hp * Math.PI) * 22 * m;
+    if (c.shiver) xOff += Math.sin(t * 46) * c.shiver * m;
 
+    // comportamientos en curso
+    let actLean = 0, actX = 0;
+    if (act) {
+      const p = (t - act.t0) / act.dur;
+      if (p >= 1) act = null;
+      else if (act.name === 'wiggle') actLean = Math.sin(p * Math.PI * 6) * 9 * (1 - p);
+      else if (act.name === 'shuffle') actX = Math.sin(p * Math.PI) * act.dir * 26;
+      else if (act.name === 'stretch') { sy += Math.sin(p * Math.PI) * .08; sx -= Math.sin(p * Math.PI) * .04; }
+      else if (act.name === 'sneeze' && p > .55 && p < .62) S.squash.v -= .04;
+    }
+
+    // hablar
     let talkTarget = 0;
     if (t * 1000 < speakingUntil || mood === 'talking') {
       if (syllables.length) {
@@ -211,9 +268,7 @@
           const d = (now - s) / 1000;
           if (d >= 0 && d < .11) talkTarget = Math.max(talkTarget, Math.sin((d / .11) * Math.PI));
         }
-      } else if (mood === 'talking') {
-        talkTarget = .25 + .75 * Math.abs(Math.sin(t * 12.5) * Math.sin(t * 4.3 + 1));
-      }
+      } else if (mood === 'talking') talkTarget = .25 + .75 * Math.abs(Math.sin(t * 12.5) * Math.sin(t * 4.3 + 1));
     }
     const talk = S.talk.step(talkTarget, f);
     if (mood === 'talking') y -= talk * 3;
@@ -221,33 +276,46 @@
     const vy = (y - prevY) / Math.max(f, .5);
     prevY = y;
 
+    // inclinación del móvil
+    const tiltOn = t - tiltIn.at < 3;
+    const tiltX = tiltOn ? tiltIn.x : 0;
+    const lean = S.lean.step(leanTarget + actLean + tiltX * 6, f);
+    const x = S.x.step(actX + tiltX * 10, f) + xOff;
     const sway = Math.sin(t * .7) * 1.2 * m;
-    const tilt = S.tilt.step(c.tilt + sway, f);
-    rig.setAttribute('transform', `translate(200 ${330 + y}) rotate(${tilt.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-200 -330)`);
-    shadow.setAttribute('rx', (118 * (1 + y / 160)).toFixed(1));
-    shadow.setAttribute('opacity', (.45 * (1 + y / 90)).toFixed(2));
+    const tilt = S.tilt.step((c.tilt || 0) + sway, f);
+    rig.setAttribute('transform', `translate(${(200 + x).toFixed(2)} ${(335 + y).toFixed(2)}) rotate(${tilt.toFixed(2)}) skewX(${lean.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-200 -335)`);
+    shadow.setAttribute('cx', (200 + x * .7).toFixed(1));
+    shadow.setAttribute('rx', (124 * (1 + y / 160)).toFixed(1));
+    shadow.setAttribute('opacity', (.22 * (1 + y / 90)).toFixed(3));
 
+    // orejas con inercia
     const wigL = Math.sin(t * 1.3) * 1.6 * m, wigR = Math.sin(t * 1.1 + 1.7) * 1.6 * m;
-    const aL = S.earL.step(c.ears[0] + vy * 3 + wigL, f);
-    const aR = S.earR.step(c.ears[1] - vy * 3 + wigR, f);
+    const aL = S.earL.step(c.ears[0] + vy * 3 - lean * .8 + wigL, f);
+    const aR = S.earR.step(c.ears[1] - vy * 3 - lean * .8 + wigR, f);
     const len = S.len.step(c.len + talk * .03, f);
     earL.setAttribute('transform', `translate(${BASE.earL[0]} ${BASE.earL[1]}) rotate(${aL.toFixed(2)}) scale(1 ${len.toFixed(3)})`);
     earR.setAttribute('transform', `translate(${BASE.earR[0]} ${BASE.earR[1]}) rotate(${aR.toFixed(2)}) scale(1 ${len.toFixed(3)})`);
 
-    const boost = t < plumeBoostUntil ? 2 : 1;
-    const amp = c.plume[0] * boost * m, spd = c.plume[1] * boost;
-    $('plume').setAttribute('transform', `translate(${BASE.plume[0]} ${BASE.plume[1]})`);
-    petals.forEach((p, i) => {
-      const a = PETAL_ANGLES[i] + Math.sin(t * spd + i * .7) * amp;
-      const s = 1 + Math.sin(t * spd * 1.3 + i) * .04 * boost;
-      p.setAttribute('transform', `rotate(${a.toFixed(2)}) scale(1 ${s.toFixed(3)})`);
-    });
+    // penacho
+    const boost = t < plumeBoostUntil ? 2.2 : 1;
+    const pa = Math.sin(t * c.plume[1] * boost) * c.plume[0] * boost * m;
+    const ps = S.plume.step(0, f);
+    plume.setAttribute('transform', `translate(${BASE.plume[0]} ${BASE.plume[1]}) rotate(${(-24 + pa + ps - lean * .6).toFixed(2)}) scale(${(1 + Math.sin(t * c.plume[1] * 1.3) * .03 * boost).toFixed(3)})`);
 
+    // mirada
     let lx = 0, ly = 0;
     if (t - pointer.at < 2.5) { lx = pointer.x; ly = pointer.y; }
-    else if (c.look) { lx = c.look[0]; ly = c.look[1]; }
+    else if (tiltOn) { lx = tiltIn.x; ly = tiltIn.y; }
     else if (t < glance.until) { lx = glance.x; ly = glance.y; }
     const gx = S.lookX.step(lx, f), gy = S.lookY.step(ly, f);
+
+    // cara
+    const fo = faceOverride && t < faceOverride.until ? faceOverride : null;
+    if (faceOverride && !fo) faceOverride = null;
+    const eyes = fo && fo.eyes ? fo.eyes : c.eyes;
+    let mouthName = fo && fo.mouth ? fo.mouth : c.mouth;
+    if (mouthName === 'talk') mouthName = talk > .45 ? 'talk' : talk > .15 ? 'o' : 'smile';
+    setFace(eyes, mouthName);
 
     let open = 1;
     if (t > nextBlink && blinkStart < 0) blinkStart = t;
@@ -259,50 +327,54 @@
         else { doubleBlink = false; nextBlink = t + 2 + Math.random() * 3.5; }
       } else open = 1 - Math.sin(p * Math.PI) * .92;
     }
-    if (c.eyes !== 'open' && c.eyes !== 'confused') open = 1;
-
-    const size = S.size.step(c.size, f);
-    const ex = gx * 7, ey = gy * 5;
-    const rSquint = c.eyes === 'confused' ? .55 : 1;
+    if (NO_BLINK.has(eyes)) open = 1;
+    const size = S.size.step(mood === 'listening' ? 1.1 : 1, f);
+    const ex = gx * 8, ey = gy * 6;
     eyeL.setAttribute('transform', `translate(${BASE.eyeL[0] + ex} ${BASE.eyeL[1] + ey}) scale(${size.toFixed(3)} ${(size * open).toFixed(3)})`);
-    eyeR.setAttribute('transform', `translate(${BASE.eyeR[0] + ex} ${BASE.eyeR[1] + ey}) scale(${size.toFixed(3)} ${(size * open * rSquint).toFixed(3)})`);
+    eyeR.setAttribute('transform', `translate(${BASE.eyeR[0] + ex} ${BASE.eyeR[1] + ey}) scale(${size.toFixed(3)} ${(size * open).toFixed(3)})`);
+    mouth.setAttribute('transform', `translate(${BASE.mouth[0] + gx * 5} ${BASE.mouth[1] + gy * 4}) scale(${(1 + talk * .12).toFixed(3)})`);
 
-    const mo = mouth.querySelector('.m-open');
-    if (c.mouth === 'talk') { mo.setAttribute('rx', (4.5 + talk * 2).toFixed(2)); mo.setAttribute('ry', (1.2 + talk * 7).toFixed(2)); }
-    else if (c.mouth === 'o') { mo.setAttribute('rx', 5); mo.setAttribute('ry', (6 + Math.sin(t * 5) * .8).toFixed(2)); }
-    mouth.setAttribute('transform', `translate(${BASE.mouth[0] + gx * 4} ${BASE.mouth[1] + gy * 3})`);
-
-    const bl = S.blush.step(c.blush, f);
-    blushL.setAttribute('opacity', bl.toFixed(2));
-    blushR.setAttribute('opacity', bl.toFixed(2));
-    blushL.setAttribute('transform', `translate(${gx * 4} ${gy * 3})`);
-    blushR.setAttribute('transform', `translate(${gx * 4} ${gy * 3})`);
+    const bl = S.blush.step(petting ? 1 : c.blush, f);
+    blushL.setAttribute('opacity', bl.toFixed(2)); blushR.setAttribute('opacity', bl.toFixed(2));
+    blushL.setAttribute('transform', `translate(${gx * 5} ${gy * 4})`); blushR.setAttribute('transform', `translate(${gx * 5} ${gy * 4})`);
 
     animateFx(c.fx, t);
+    animateHearts(f);
     animateRipples(t);
+    petTick(t, dt);
     idleBehaviour(t);
     requestAnimationFrame(frame);
   }
 
+  // Cosas que hace solo, para que parezca vivo
   function idleBehaviour(t) {
-    if (mood !== 'idle' || busy || listening || t < nextIdle) return;
-    nextIdle = t + 3 + Math.random() * 5;
+    if (mood !== 'idle' || busy || listening || petting || t < nextIdle) return;
+    nextIdle = t + 2.5 + Math.random() * 4.5;
     const r = Math.random();
-    if (r < .35) glance = { x: Math.random() * 1.6 - .8, y: Math.random() * 1 - .5, until: t + 1.2 + Math.random() };
-    else if (r < .6) (Math.random() < .5 ? S.earL : S.earR).v += (Math.random() < .5 ? -1 : 1) * 3.5;
-    else if (r < .8) plumeBoostUntil = t + 1.3;
-    else { hopStart = t; sea.burst(3); }
+    if (r < .2) glance = { x: Math.random() * 1.6 - .8, y: Math.random() * 1 - .5, until: t + 1.2 + Math.random() };
+    else if (r < .32) (Math.random() < .5 ? S.earL : S.earR).v += (Math.random() < .5 ? -1 : 1) * 4;
+    else if (r < .42) plumeBoostUntil = t + 1.3;
+    else if (r < .5) { hopStart = t; sea.burst(3); }
+    else if (r < .58) { faceOverride = { eyes: 'sleep', mouth: 'shout', until: t + 1.3 }; act = { name: 'stretch', t0: t, dur: 1.3 }; }
+    else if (r < .66) act = { name: 'wiggle', t0: t, dur: 1.2 };
+    else if (r < .74) act = { name: 'shuffle', t0: t, dur: 2.2, dir: Math.random() < .5 ? -1 : 1 };
+    else if (r < .8) faceOverride = { mouth: 'blep', until: t + 1.1 };
+    else if (r < .85) { faceOverride = { eyes: 'squeeze', mouth: 'shout', until: t + .5 }; act = { name: 'sneeze', t0: t, dur: .9 }; setTimeout(() => sea.burst(6), 500); }
+    else if (r < .9) faceOverride = { eyes: 'side', until: t + 1.6 };
+    else if (r < .95) faceOverride = { mouth: 'cat', until: t + 2 };
+    else glance = { x: 0, y: -1, until: t + 1.4 };
   }
 
-  // ---------- El mar (canvas) ----------
+  // ---------- El acuario (canvas) ----------
   const sea = (() => {
     const cv = $('sea'), ctx = cv.getContext('2d');
     let W = 0, H = 0, dpr = 1, colors = null;
-    const motes = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, s: .002 + Math.random() * .006, ph: Math.random() * 6.28 }));
+    const motes = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), r: .8 + Math.random() * 1.8, s: .002 + Math.random() * .006, ph: Math.random() * 6.28 }));
+    const blobs = Array.from({ length: 5 }, (_, i) => ({ x: Math.random(), y: Math.random() * .6, r: .25 + Math.random() * .2, ph: i * 1.3 }));
     const bubbles = [];
     function readColors() {
       const cs = getComputedStyle(document.body);
-      colors = { top: cs.getPropertyValue('--sea-top').trim(), mid: cs.getPropertyValue('--sea-mid').trim(), bot: cs.getPropertyValue('--sea-bot').trim(), glow: cs.getPropertyValue('--glow').trim() };
+      colors = { top: cs.getPropertyValue('--tank-top').trim(), bot: cs.getPropertyValue('--tank-bot').trim(), glow: cs.getPropertyValue('--glow').trim() };
     }
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -311,8 +383,8 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     function origin() {
-      const r = svg.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height * .86, w: r.width };
+      const r = svg.getBoundingClientRect(), c = cv.getBoundingClientRect();
+      return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height * .8, w: r.width };
     }
     function burst(n) {
       if (reduced) return;
@@ -323,37 +395,32 @@
       const t = ms / 1000;
       if (!colors) readColors();
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, colors.top); g.addColorStop(.55, colors.mid); g.addColorStop(1, colors.bot);
+      g.addColorStop(0, colors.top); g.addColorStop(1, colors.bot);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // luz que se filtra desde la superficie
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 4; i++) {
-        const x = W * (.2 + .22 * i) + Math.sin(t * .25 + i * 1.7) * W * .06;
-        const grad = ctx.createLinearGradient(x, 0, x + W * .1, H * .75);
-        grad.addColorStop(0, `rgba(${colors.glow},${(.07 + .03 * Math.sin(t * .6 + i)).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${colors.glow},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(x - W * .06, 0); ctx.lineTo(x + W * .06, 0); ctx.lineTo(x + W * .22, H * .75); ctx.lineTo(x - W * .02, H * .75);
-        ctx.closePath(); ctx.fill();
+      // manchas de luz que se mueven (cáusticas suaves)
+      for (const b of blobs) {
+        const bx = (b.x + Math.sin(t * .13 + b.ph) * .08) * W, by = (b.y + Math.cos(t * .11 + b.ph) * .05) * H;
+        const rad = b.r * Math.max(W, H);
+        const rg = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
+        rg.addColorStop(0, `rgba(${colors.glow},.20)`); rg.addColorStop(1, `rgba(${colors.glow},0)`);
+        ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
       }
-      // plancton
+      // partículas
       for (const p of motes) {
         if (!reduced) { p.y -= p.s * .25; p.x += Math.sin(t * .4 + p.ph) * .0004; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); } }
-        const a = .25 + .35 * (0.5 + 0.5 * Math.sin(t * 1.3 + p.ph));
+        const a = .25 + .4 * (0.5 + 0.5 * Math.sin(t * 1.3 + p.ph));
         ctx.fillStyle = `rgba(${colors.glow},${a.toFixed(3)})`;
         ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r, 0, 6.283); ctx.fill();
       }
-      ctx.globalCompositeOperation = 'source-over';
       // burbujas
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i];
         b.y -= b.v * 1.6; b.x += Math.sin(t * 3 + b.ph) * .5; b.life -= .004;
         if (b.y < -20 || b.life <= 0) { bubbles.splice(i, 1); continue; }
-        ctx.strokeStyle = `rgba(255,255,255,${(.45 * b.life).toFixed(3)})`; ctx.lineWidth = 1.2;
+        ctx.strokeStyle = `rgba(255,255,255,${(.8 * b.life).toFixed(3)})`; ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke();
-        ctx.fillStyle = `rgba(255,255,255,${(.35 * b.life).toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(b.x - b.r * .35, b.y - b.r * .35, b.r * .28, 0, 6.283); ctx.fill();
+        ctx.fillStyle = `rgba(255,255,255,${(.5 * b.life).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(b.x - b.r * .35, b.y - b.r * .35, b.r * .3, 0, 6.283); ctx.fill();
       }
       if (listening && Math.random() < .12) burst(1);
       if (!document.hidden) requestAnimationFrame(draw);
@@ -393,7 +460,7 @@
     caption.textContent = text;
     caption.classList.toggle('you', you);
   }
-  const HINT = () => (SR ? 'Toca el botón para hablarle' : 'Toca el teclado para escribirle');
+  const HINT = () => 'Acarícialo con el dedo';
 
   // ---------- Reposo según hora y batería ----------
   let battery = null;
@@ -401,7 +468,7 @@
     const h = new Date().getHours();
     if (battery && !battery.charging && battery.level <= .15) return 'low_battery';
     if (h >= 23 || h < 7) return 'sleeping';
-    return 'idle';
+    return contextMood() || 'idle';
   }
   function rest(ms = 5000) {
     clearTimeout(restTimer);
@@ -415,7 +482,7 @@
   if (navigator.getBattery) navigator.getBattery().then(b => { battery = b; if (mood === 'idle') setMood(resting()); }).catch(() => {});
   setInterval(() => {
     applyTod(); sea.recolor();
-    if (!busy && !listening && ['idle', 'sleeping', 'low_battery'].includes(mood)) setMood(resting());
+    if (!busy && !listening && !petting && ['idle', 'sleeping', 'low_battery', 'hungry', 'cold', 'bored'].includes(mood)) setMood(resting());
   }, 60000);
 
   // ---------- Sonido ----------
@@ -803,37 +870,280 @@
     else startListening();
   });
 
-  // ---------- Mimos: tocar a Sea Bunny ----------
-  svg.addEventListener('pointerdown', e => { unlockAudio(); S.squash.v += .07; pokePointer(e); });
-  svg.addEventListener('click', () => pet());
-  svg.addEventListener('contextmenu', e => e.preventDefault());
-  let holding = false;
-
-  let taps = [];
-  function pokePointer(e) {
+  // ---------- Mimos: acariciar, tocar y sacudir ----------
+  // Arrastra el dedo sobre él para acariciarlo; un toque rápido es un "toc"; muchos toques le enfadan.
+  const pet = { down: false, id: null, sx: 0, sy: 0, lx: 0, ly: 0, lt: 0, dist: 0, stroke: 0, lastHeart: 0, lastBuzz: 0, moving: 0, downAt: 0 };
+  let taps = [], love = store.get('sb_love', 0), lastTouch = performance.now();
+  function toSvg(e) {
     const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-    pointer = { x: Math.max(-1, Math.min(1, (p.x - 217) / 140)), y: Math.max(-1, Math.min(1, (p.y - 222) / 140)), at: performance.now() / 1000 };
+    if (!ctm) return { x: 200, y: 200 };
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
   }
-  function pet() {
+  function pokePointer(p) {
+    pointer = { x: Math.max(-1, Math.min(1, (p.x - 234) / 140)), y: Math.max(-1, Math.min(1, (p.y - 222) / 140)), at: performance.now() / 1000 };
+  }
+  svg.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    unlockAudio();
+    svg.setPointerCapture && svg.setPointerCapture(e.pointerId);
+    const p = toSvg(e);
+    Object.assign(pet, { down: true, id: e.pointerId, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: performance.now(), dist: 0, stroke: 0, moving: 0, downAt: performance.now() });
+    S.squash.v += .05;
+    pokePointer(p);
+    lastTouch = performance.now();
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!pet.down || e.pointerId !== pet.id) { if (e.pointerType === 'mouse') pokePointer(toSvg(e)); return; }
+    const p = toSvg(e), now = performance.now();
+    const dx = p.x - pet.lx, dy = p.y - pet.ly, d = Math.hypot(dx, dy), dtm = Math.max(1, now - pet.lt);
+    pet.dist += d; pet.lx = p.x; pet.ly = p.y; pet.lt = now;
+    pokePointer(p);
+    if (pet.dist > 16 && !petting && !busy) startPetting();
+    if (petting) {
+      // se inclina hacia donde va tu dedo y "se deja hacer"
+      leanTarget = Math.max(-12, Math.min(12, (dx / dtm) * 22));
+      S.squash.v += Math.min(.012, d * .0006);
+      if (d > 1.5) pet.moving = now;
+      if (now - pet.lastHeart > 260 && d > 1) { pet.lastHeart = now; spawnHeart(p.x, p.y - 10, Math.random() < .2); }
+    }
+    lastTouch = now;
+  });
+  function endPointer(e) {
+    if (!pet.down || (e && e.pointerId !== pet.id)) return;
+    pet.down = false;
+    leanTarget = 0;
+    if (petting) return stopPetting();
+    const held = performance.now() - pet.downAt;
+    if (held < 450) tapAt(pet.sx, pet.sy);
+  }
+  svg.addEventListener('pointerup', endPointer);
+  svg.addEventListener('pointercancel', endPointer);
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+
+  function startPetting() {
+    petting = true;
+    clearTimeout(tempTimer); clearTimeout(restTimer);
+    bubble.classList.add('hide');
+    setMood('loved');
+  }
+  function petTick(t, dt) {
+    if (!petting) return;
+    const now = performance.now();
+    const active = now - pet.moving < 220;
+    if (active) pet.stroke += dt;
+    // ronroneo y vibración suave mientras le acaricias
+    purr(active && pet.stroke > .5);
+    if (active && pet.stroke > .5 && now - pet.lastBuzz > 380) { pet.lastBuzz = now; try { navigator.vibrate && navigator.vibrate(10); } catch {} }
+  }
+  function stopPetting() {
+    petting = false;
+    purr(false);
+    const secs = pet.stroke;
+    love += secs; store.set('sb_love', Math.round(love));
+    if (secs > 1.2) {
+      hopStart = performance.now() / 1000;
+      sea.burst(6);
+      for (let i = 0; i < 4; i++) setTimeout(() => spawnHeart(200 + Math.random() * 80, 150, i === 0), i * 120);
+      if (hunger() && !busy) feed();
+      else if (Math.random() < .45) { showBubble(pick(LINES.petted)); hideBubbleLater(3500); }
+      tempMood('happy', 1800);
+    } else tempMood(resting(), 300);
+  }
+
+  // Toques según la zona: orejas, penacho o la tripita
+  function tapAt(x, y) {
     hopStart = performance.now() / 1000;
     if (busy) return;
     const now = performance.now();
-    taps = taps.filter(x => now - x < 2500);
+    taps = taps.filter(v => now - v < 2200);
     taps.push(now);
-    if (taps.length >= 6) {
+    if (taps.length >= 7) {
       taps = [];
-      tempMood('confused', 2400);
-      showBubble('¡Ay, que me mareo!'); hideBubbleLater(2600);
-      chirp(4, 1.25);
+      tempMood('grumpy', 2600);
+      showBubble(pick(LINES.grumpy)); hideBubbleLater(2800);
+      chirp(4, .8);
+      return;
+    }
+    if (taps.length === 5) { tempMood('confused', 1600); chirp(3, 1.3); return; }
+    if (hunger()) return feed();
+    if (y < 150 && x > 150 && x < 310) {
+      (x < 229 ? S.earL : S.earR).v += (x < 229 ? -9 : 9);
+      faceOverride = { eyes: 'squeeze', mouth: 'laugh', until: now / 1000 + .6 };
+      chirp(2, 1.6);
+    } else if (x < 150 && y < 200) {
+      S.plume.v += 14; plumeBoostUntil = now / 1000 + 1.2;
+      faceOverride = { eyes: 'star', mouth: 'grin', until: now / 1000 + .9 };
+      sea.burst(3); chirp(3, 1.5);
     } else {
-      tempMood('happy', 1400);
-      sea.burst(2);
-      chirp(2, 1.4);
+      S.squash.v += .09;
+      faceOverride = { eyes: Math.random() < .5 ? 'squeeze' : 'happy', mouth: Math.random() < .5 ? 'laugh' : 'cat', until: now / 1000 + .8 };
+      sea.burst(2); chirp(2, 1.4);
     }
   }
-  $('stage').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || holding) pokePointer(e); });
+
+  // Ronroneo con WebAudio
+  let purrNode = null;
+  function purr(on) {
+    if (settings.voice === 'off' || !actx) on = false;
+    if (on && !purrNode) {
+      const o = actx.createOscillator(), lfo = actx.createOscillator(), lg = actx.createGain(), g = actx.createGain(), lp = actx.createBiquadFilter();
+      o.type = 'sawtooth'; o.frequency.value = 92;
+      lp.type = 'lowpass'; lp.frequency.value = 380;
+      lfo.frequency.value = 23; lg.gain.value = .5;
+      g.gain.value = 0;
+      lfo.connect(lg); lg.connect(g.gain);
+      o.connect(lp); lp.connect(g); g.connect(actx.destination);
+      o.start(); lfo.start();
+      g.gain.setTargetAtTime(.05, actx.currentTime, .15);
+      purrNode = { o, lfo, g };
+    } else if (!on && purrNode) {
+      const n = purrNode; purrNode = null;
+      n.g.gain.setTargetAtTime(0, actx.currentTime, .1);
+      setTimeout(() => { try { n.o.stop(); n.lfo.stop(); } catch {} }, 400);
+    }
+  }
+
+  // Inclinar el móvil: se balancea y mira hacia ese lado
+  window.addEventListener('deviceorientation', e => {
+    if (e.gamma == null) return;
+    tiltIn = { x: Math.max(-1, Math.min(1, e.gamma / 35)), y: Math.max(-1, Math.min(1, ((e.beta || 45) - 45) / 40)), at: performance.now() / 1000 };
+  });
+
+  // ---------- Su día: tiempo, hora, accesorios y frases ----------
+  const WX_KEY = 'sb_wx';
+  let wx = store.get(WX_KEY, null);
+  async function fetchWeather() {
+    if (wx && Date.now() - wx.at < 30 * 60e3) return;
+    try {
+      const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=45.4642&longitude=9.19&current=temperature_2m,weather_code,is_day&timezone=auto');
+      const j = await r.json();
+      if (j.current) { wx = { t: Math.round(j.current.temperature_2m), code: j.current.weather_code, day: !!j.current.is_day, at: Date.now() }; store.set(WX_KEY, wx); }
+    } catch {}
+    dressUp(); paintMoodLine();
+  }
+  const isRain = c => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+  const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+  const isSunny = c => c <= 1;
+  function mealWindow(d = new Date()) {
+    const m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 13 * 60 && m < 14 * 60 + 30) return 'comida';
+    if (m >= 20 * 60 && m < 21 * 60 + 30) return 'cena';
+    return null;
+  }
+  function hunger() {
+    const w = mealWindow();
+    return w && store.get('sb_fed', '') !== new Date().toDateString() + w ? w : null;
+  }
+  function feed() {
+    const w = mealWindow();
+    store.set('sb_fed', new Date().toDateString() + w);
+    faceOverride = { eyes: 'happy', mouth: 'kiss', until: performance.now() / 1000 + 1.4 };
+    showBubble(pick(LINES.fed)); hideBubbleLater(3500);
+    tempMood('happy', 2200);
+    chirp(4, 1.5);
+    dressUp();
+  }
+
+  // Dónde va cada accesorio (en unidades del dibujo) y en qué capa
+  const ACC = {
+    beanie: ['accHead', 229, 116, 140, 0], nightcap: ['accHead', 246, 110, 150, 8], sunhat: ['accHead', 226, 112, 176, -4],
+    partyhat: ['accHead', 222, 82, 58, -6], chef: ['accHead', 229, 98, 118, 0], headphones: ['accHead', 229, 132, 142, 0],
+    earmuffs: ['accHead', 229, 128, 132, 0], sunglasses: ['accFace', 234, 224, 150, 0], scarf: ['accNeck', 228, 326, 172, 0],
+    bib: ['accNeck', 233, 290, 100, 0], umbrella: ['accBack', 334, 150, 170, 14], cocoa: ['accHand', 320, 300, 72, 0],
+    icecream: ['accHand', 320, 282, 52, 8], book: ['accHand', 318, 300, 90, -6], dumbbell: ['accHand', 320, 312, 96, 0], cake: ['accHand', 318, 304, 84, 0],
+  };
+  let outfit = {};
+  function computeOutfit(d = new Date()) {
+    const h = d.getHours(), o = {};
+    const md = (d.getMonth() + 1) * 100 + d.getDate();
+    if (h >= 23 || h < 7) o.head = 'nightcap';
+    else {
+      if (wx) {
+        if (wx.t <= 2 || isSnow(wx.code)) { o.head = 'earmuffs'; o.neck = 'scarf'; }
+        else if (wx.t <= 9) { o.head = 'beanie'; o.neck = 'scarf'; }
+        if (isRain(wx.code)) o.back = 'umbrella';
+        else if (isSunny(wx.code) && wx.day && wx.t >= 14) { o.face = 'sunglasses'; if (wx.t >= 24) o.head = 'sunhat'; }
+      }
+      if (md === 1231 || md === 101) o.head = 'partyhat';
+      else if (d.getDay() === 5 && h >= 18 && !o.head) o.head = 'headphones';
+      if (hunger()) o.neck = 'bib';
+      else if (h >= 7 && h < 10) o.hand = 'cocoa';
+      else if (h >= 16 && h < 17 && wx && wx.t >= 22) o.hand = 'icecream';
+      else if (h >= 21) o.hand = 'book';
+    }
+    return o;
+  }
+  function dressUp() {
+    const o = computeOutfit();
+    for (const slot of ['accHead', 'accFace', 'accNeck', 'accBack', 'accHand']) $(slot).textContent = '';
+    for (const k of Object.values(o)) {
+      const a = ACC[k]; if (!a) continue;
+      const g = img('a-' + k, a[3], $(a[0]));
+      g.setAttribute('transform', `translate(${a[1]} ${a[2]}) rotate(${a[4]})`);
+    }
+    outfit = o;
+  }
+  function paintMoodLine() {
+    if (!moodLine) return;
+    const bits = [MOODS[mood] ? MOODS[mood].label : ''];
+    if (wx) bits.push(wx.t + '°' + (isRain(wx.code) ? ' y lluvia' : isSnow(wx.code) ? ' y nieve' : isSunny(wx.code) && wx.day ? ' y sol' : ''));
+    moodLine.textContent = bits.filter(Boolean).join(' · ');
+  }
+
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const LINES = {
+    petted: ['Mmm… justo ahí.', '¡Más mimos, más!', 'Me derrito…', 'Prrrr…', 'Eres mi humano favorito.'],
+    grumpy: ['¡Eh! Que no soy un botón.', '¡Ay, para, que me mareo!', 'Hmpf. Ahora no te hablo.'],
+    fed: ['¡Ñam! Gracias, ya tengo la tripita llena.', '¡Qué rico! Ahora una siestecita.', 'Ñam ñam. ¡Te debo una!'],
+    hungry: { comida: ['¡Tengo hambre! ¿Qué comes hoy?', 'Mi tripita hace ruidos de ballena… ¿comemos?'], cena: ['¿Qué hay de cena? Yo me apunto.', 'Hora de cenar… tócame y me das un bocadito.'] },
+    cold: t => [`Brrr, ${t} grados. Abrígate bien, que yo ya llevo gorro.`, `Hace un frío de pingüino: ${t} grados.`],
+    rain: ['Hoy llueve: no te olvides el paraguas.', 'Día de lluvia. Perfecto para quedarse en el agua, como yo.'],
+    sun: t => [`¡Hace sol y ${t} grados! Me he puesto las gafas.`, 'Hoy brilla el sol, sal a darte un paseo.'],
+    night: ['Shh… es tardísimo. ¿No puedes dormir?', 'Estaba soñando con algas… ¿qué pasa?'],
+    missed: ['¡Por fin! Te echaba de menos.', '¡Has vuelto! Me aburría muchísimo.'],
+    bored: ['¿Me haces un mimo?', 'Psst… estoy aquí.', 'Me aburro… acaríciame un poquito.'],
+    jokes: [
+      '¿Qué le dice un pez a otro? Nada.',
+      '¿Sabes que soy un caracol de mar y no un conejo? Pero shhh.',
+      'Dato curioso: los pulpos tienen tres corazones. Yo solo uno, pero es tuyo.',
+      '¿Por qué el mar es salado? Porque los peces no saben cocinar.',
+      'Dato curioso: las nutrias se dan la mano para dormir y no separarse.',
+      '¿Cuál es el pez más divertido? El pez payaso, obvio.',
+      'Si me acaricias, ronroneo. Es un superpoder de conejito de mar.',
+    ],
+  };
+  function lineForNow() {
+    const h = new Date().getHours();
+    const away = Date.now() - store.get('sb_seen', Date.now());
+    const hu = hunger();
+    if (h >= 0 && h < 6) return pick(LINES.night);
+    if (hu) return pick(LINES.hungry[hu]);
+    if (away > 8 * 3600e3) return pick(LINES.missed);
+    if (wx && isRain(wx.code) && Math.random() < .6) return pick(LINES.rain);
+    if (wx && wx.t <= 9 && Math.random() < .5) return pick(LINES.cold(wx.t));
+    if (wx && isSunny(wx.code) && wx.day && wx.t >= 14 && Math.random() < .5) return pick(LINES.sun(wx.t));
+    return Math.random() < .6 ? pick(LINES.jokes) : null;
+  }
+  function contextMood() {
+    const h = new Date().getHours();
+    if (h >= 23 || h < 7) return 'sleeping';
+    if (hunger()) return 'hungry';
+    if (wx && wx.t <= 3) return 'cold';
+    return null;
+  }
+  // Si llevas un rato sin hacerle caso, te pide mimos
+  let lastBored = 0;
+  setInterval(() => {
+    if (document.hidden || busy || listening || petting || mood !== 'idle') return;
+    const now = performance.now();
+    if (now - lastTouch > 90e3 && now - lastBored > 10 * 60e3) {
+      lastBored = now;
+      setMood('bored');
+      faceOverride = { eyes: 'big', until: now / 1000 + 2 };
+      showBubble(pick(LINES.bored)); hideBubbleLater(5000);
+      rest(6000);
+    }
+  }, 5000);
 
   // ---------- Escribir ----------
   function openTyper(msg) {
@@ -940,23 +1250,39 @@
   setCaption(HINT());
   renderTimers();
   renderAgenda();
+  dressUp();
   setMood(resting());
   requestAnimationFrame(frame);
   sea.start();
-  // saludo según la hora, solo la primera vez del día
-  const today = new Date().toDateString();
-  if (store.get('sb_greeted', '') !== today) {
-    store.set('sb_greeted', today);
-    const h = new Date().getHours();
-    const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
-    const todays = pending().filter(t => t.at <= endOfDay.getTime());
-    const plan = todays.length === 1 ? ' Hoy tienes: ' + todays[0].label + ', ' + whenText(todays[0].at).replace('hoy ', 'a las ') + '.'
-      : todays.length > 1 ? ' Hoy tienes ' + todays.length + ' cosas apuntadas; la primera, ' + todays[0].label + '.' : '';
-    const hello = (h < 6 ? 'Shh… es tardísimo. ¿No puedes dormir?' : h < 13 ? '¡Buenos días!' + (plan ? '' : ' ¿Qué hacemos hoy?') : h < 20 ? '¡Hola!' + (plan ? '' : ' ¿Qué tal va el día?') : '¡Buenas noches! ¿Cómo ha ido el día?') + (h >= 6 && h < 20 ? plan : '');
-    setTimeout(() => { showBubble(hello, 1600); hideBubbleLater(8000); }, 700);
+  fetchWeather();
+  setInterval(() => { fetchWeather(); dressUp(); }, 10 * 60e3);
+  // Al abrir la app te dice algo según el momento (el resumen del día, una vez por la mañana)
+  function greet() {
+    const today = new Date().toDateString();
+    let line = null;
+    if (store.get('sb_greeted', '') !== today && new Date().getHours() >= 6) {
+      store.set('sb_greeted', today);
+      const endOfDay = new Date(); endOfDay.setHours(23, 59, 59, 999);
+      const todays = pending().filter(t => t.at <= endOfDay.getTime());
+      if (todays.length === 1) line = '¡Buenos días! Hoy tienes: ' + todays[0].label + ', ' + whenText(todays[0].at).replace('hoy ', 'a las ') + '.';
+      else if (todays.length > 1) line = '¡Buenos días! Hoy tienes ' + todays.length + ' cosas apuntadas; la primera, ' + todays[0].label + '.';
+    }
+    line = line || lineForNow();
+    store.set('sb_seen', Date.now());
+    if (line) setTimeout(() => { if (!busy && !petting) { showBubble(line, 1600); hideBubbleLater(8000); } }, 900);
   }
+  greet();
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); store.set('sb_seen', Date.now()); return; }
+    applyTod(); sea.recolor(); dressUp();
+    if (!busy && !listening) setMood(resting());
+    if (Date.now() - hiddenAt > 10 * 60e3) greet();
+  });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   // Para pruebas
-  window.seaBunny = { mood: setMood, say: t => { showBubble(t); }, caption: setCaption, tod: v => { document.body.dataset.tod = v; sea.recolor(); }, sheet: openSheet, typer: openTyper };
+  window.seaBunny = { mood: setMood, say: t => { showBubble(t); }, caption: setCaption, tod: v => { document.body.dataset.tod = v; sea.recolor(); }, sheet: openSheet, typer: openTyper,
+    wear: o => { for (const slot of ['accHead', 'accFace', 'accNeck', 'accBack', 'accHand']) $(slot).textContent = ''; for (const k of o) { const a = ACC[k]; const g = img('a-' + k, a[3], $(a[0])); g.setAttribute('transform', `translate(${a[1]} ${a[2]}) rotate(${a[4]})`); } },
+    face: (e, m) => { faceOverride = { eyes: e, mouth: m, until: 1e9 }; }, heart: () => spawnHeart(240, 160, true) };
 })();
