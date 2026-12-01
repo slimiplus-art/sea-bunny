@@ -18,7 +18,8 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
-  const settings = Object.assign({ voice: 'voice', lang: 'es-ES' }, store.get('sb_settings', {}));
+  const settings = Object.assign({ voice: 'bunny', lang: 'es-ES' }, store.get('sb_settings', {}));
+  if (settings.voice !== 'off') settings.voice = 'bunny'; // ya no hay voz humana: idioma bunny o silencio
   let history = store.get('sb_history', []);
 
   // ---------- Hora del día: cambia el color del mar ----------
