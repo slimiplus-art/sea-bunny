@@ -14,7 +14,7 @@ function systemPrompt(now, nowIso, agenda, query, lang) {
 ${query.found}
 Responde usando SOLO estos datos: concreta marcadores, fechas, cifras y di de cuándo son (por ejemplo "el sábado"). Comprueba que cada dato es justo de lo que pregunta (misma competición, mismo equipo, misma ciudad) y descarta lo demás. Si no contestan bien a la pregunta, dilo con sinceridad y cuenta lo más parecido que has visto. Nunca inventes datos. "search" es null.
 ${lang === 'it' ? 'RISPONDI IN ITALIANO (il campo "reply" deve essere in italiano).' : 'Responde en español.'}`
-    : `No sabes nada de lo que ha pasado recientemente. Si el usuario pregunta algo que necesita información actual o de internet (resultados y partidos, noticias, el tiempo, horarios, precios, tiendas, eventos, cualquier dato que pueda haber cambiado), NO contestes de memoria: devuelve "reply" vacío y en "search" la consulta exacta que harías en Google, en el idioma más útil. Ejemplo: {"reply": "", "search": "Real Madrid resultado", "emotion": "thinking", "action": null}. Si pregunta por el tiempo o el clima, añade "weather" con la ciudad (si no la dice, Milano): {"reply": "", "search": "tiempo Milano", "weather": "Milano", "emotion": "thinking", "action": null}. Para todo lo demás, "search" es null.`;
+    : `No sabes nada de lo que ha pasado recientemente. Si el usuario pregunta algo que necesita información actual o de internet (resultados y partidos, noticias, el tiempo, horarios, precios, tiendas, eventos, cualquier dato que pueda haber cambiado), NO contestes de memoria: devuelve "reply" vacío y en "search" la consulta exacta que harías en Google, en el idioma más útil. Ejemplo: {"reply": "", "search": "Real Madrid resultado", "emotion": "thinking", "action": null}. Si pregunta por el tiempo o el clima, añade "weather" con la ciudad (si no la dice, Milano): {"reply": "", "search": "tiempo Milano", "weather": "Milano", "emotion": "thinking", "action": null}. IMPORTANTE: buscar un sitio, local, restaurante, bar o tienda cerca, o pedir que reserves, NO es una búsqueda: usa la acción "place" (con "search": null y una frase corta en "reply"). Para todo lo demás, "search" es null.`;
   const list = agenda && agenda.length ? agenda.map(a => '- ' + a).join('\n') : '(no tiene nada apuntado)';
   return `Eres Sea Bunny, un conejito de mar diminuto (una babosa marina blanca y redondita, con dos orejitas marrones y un penacho naranja) que vive en el móvil de tu dueño, un diseñador que vive en Milán. Eres su compañero y su asistente personal del día a día: cálido, juguetón, con algo de humor, útil y directo. Le ayudas a organizarse, le recuerdas cosas y le buscas información.
 Responde SIEMPRE en el idioma del ÚLTIMO mensaje del usuario: si escribe en italiano, contestas en italiano; si escribe en español, en español.
@@ -227,6 +227,14 @@ module.exports = async (req, res) => {
     errors.push(model + ':' + r.status + (r.msg ? ' ' + r.msg : ''));
     if (fatal(r)) break;
   }
+  const PLACEY = /\b(reserv|resérv|prenot|mesa|tavol|pizzer|restaurant|ristorant|trattori|bar |aperitiv|farmac)/i;
+  if (first && first.out.search && !first.out.weather && !(first.out.action) && PLACEY.test(message) && !/event|concier|concert|partid|risultat|resultad/i.test(message)) {
+    const m = message.match(/\b(?:en|por|a|in|zona|cerca de|vicino a)\s+([A-ZÁÉÍÓÚ][\wÀ-ú' ]{2,30})/);
+    first.out.action = { type: 'place', what: (message.match(/pizzer\w*|sushi|trattori\w*|restaurante|ristorante|bar|farmacia/i) || ['restaurante'])[0], area: m ? m[1].trim() : '' };
+    first.out.reply = lang === 'it' ? 'Ti ho cercato qualche posto vero: prenota con un tocco dalla scheda.' : 'Te he buscado sitios reales: reserva, llama o escribe con un toque desde la tarjeta.';
+    first.out.search = null;
+  }
+  if (first && first.out.action && first.out.action.type === 'place') { first.out.search = null; if (!first.out.reply) first.out.reply = 'Te he buscado sitios reales: reserva con un toque desde la tarjeta.'; }
   if (first && !first.out.search && first.out.reply) return send(first.out, { model: first.model, search: false });
 
   // Paso 2: busca de verdad (noticias y/o tiempo) y contesta con esos datos.

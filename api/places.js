@@ -59,11 +59,29 @@ module.exports = async (req, res) => {
   }
   if (k.leisure) sel.push(`node["leisure"="${k.leisure}"]${around};way["leisure"="${k.leisure}"]${around};`);
   if (k.shop) sel.push(`node["shop"="${k.shop}"]${around};way["shop"="${k.shop}"]${around};`);
-  const query = `[out:json][timeout:12];(${sel.join('')});out center 60;`;
-  const data = await getJSON('https://overpass-api.de/api/interpreter', {
-    method: 'POST', body: 'data=' + encodeURIComponent(query),
-    headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
-  }, 14000);
+  // Varios servidores gratuitos: el principal bloquea a veces los servidores en la nube.
+  const MIRRORS = [
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
+  const ask = async (sels) => {
+    const query = `[out:json][timeout:12];(${sels.join('')});out center 60;`;
+    for (const url of MIRRORS) {
+      const d = await getJSON(url, {
+        method: 'POST', body: 'data=' + encodeURIComponent(query),
+        headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
+      }, 12000);
+      if (d && Array.isArray(d.elements)) return d;
+    }
+    return null;
+  };
+  let data = await ask(sel);
+  // Si con la cocina exacta no sale nada, probamos por nombre (p. ej. "Pizzeria …")
+  if (k.cuisine && !(data && data.elements && data.elements.length)) {
+    const word = (what.match(/pizz|sushi|burger|ramen/i) || [what.split(' ')[0]])[0];
+    data = await ask([`node["amenity"~"^(restaurant|fast_food)$"]["name"~"${word.replace(/"/g, '')}",i]${around};`]);
+  }
 
   const R = 6371e3, rad = d => d * Math.PI / 180;
   const dist = (a, b) => {
