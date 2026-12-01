@@ -278,11 +278,11 @@
     // inclinación del móvil
     const tiltOn = t - tiltIn.at < 3;
     const tiltX = tiltOn ? tiltIn.x : 0;
-    const lean = S.lean.step(leanTarget + actLean + tiltX * 6, f);
-    const x = S.x.step(actX + tiltX * 10, f) + xOff;
+    const lean = S.lean.step(leanTarget + actLean, f);
+    const x = S.x.step(actX, f) + xOff;
     const sway = Math.sin(t * .7) * 1.2 * m;
     const tilt = S.tilt.step((c.tilt || 0) + sway, f);
-    rig.setAttribute('transform', `translate(${(200 + x).toFixed(2)} ${(335 + y).toFixed(2)}) rotate(${tilt.toFixed(2)}) skewX(${lean.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-200 -335)`);
+    rig.setAttribute('transform', `translate(${(200 + x).toFixed(2)} ${(335 + y).toFixed(2)}) rotate(${(tilt + lean * .35).toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-200 -335)`);
     shadow.setAttribute('cx', (200 + x * .7).toFixed(1));
     shadow.setAttribute('rx', (124 * (1 + y / 160)).toFixed(1));
     shadow.setAttribute('opacity', (.22 * (1 + y / 90)).toFixed(3));
@@ -1042,12 +1042,6 @@
       setTimeout(() => { try { n.o.stop(); n.lfo.stop(); } catch {} }, 400);
     }
   }
-
-  // Inclinar el móvil: se balancea y mira hacia ese lado
-  window.addEventListener('deviceorientation', e => {
-    if (e.gamma == null) return;
-    tiltIn = { x: Math.max(-1, Math.min(1, e.gamma / 35)), y: Math.max(-1, Math.min(1, ((e.beta || 45) - 45) / 40)), at: performance.now() / 1000 };
-  });
 
   // ---------- Su día: tiempo, hora, accesorios y frases ----------
   const WX_KEY = 'sb_wx';
