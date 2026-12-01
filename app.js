@@ -5,6 +5,7 @@
   'use strict';
 
   const $ = id => document.getElementById(id);
+  let GROW = { size: 1, plume: 1 };
   const svg = $('bunny'), rig = $('rig'), earL = $('earL'), earR = $('earR'), plume = $('plume');
   const eyeL = $('eyeL'), eyeR = $('eyeR'), mouth = $('mouth'), fx = $('fx'), heartsG = $('hearts');
   const blushL = $('blushL'), blushR = $('blushR'), shadow = $('shadow');
@@ -282,7 +283,7 @@
     const x = S.x.step(actX, f) + xOff;
     const sway = Math.sin(t * .7) * 1.2 * m;
     const tilt = S.tilt.step((c.tilt || 0) + sway, f);
-    rig.setAttribute('transform', `translate(${(200 + x).toFixed(2)} ${(335 + y).toFixed(2)}) rotate(${(tilt + lean * .35).toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-200 -335)`);
+    rig.setAttribute('transform', `translate(${(200 + x).toFixed(2)} ${(335 + y).toFixed(2)}) rotate(${(tilt + lean * .35).toFixed(2)}) scale(${(sx * GROW.size).toFixed(4)} ${(sy * GROW.size).toFixed(4)}) translate(-200 -335)`);
     shadow.setAttribute('cx', (200 + x * .7).toFixed(1));
     shadow.setAttribute('rx', (124 * (1 + y / 160)).toFixed(1));
     shadow.setAttribute('opacity', (.22 * (1 + y / 90)).toFixed(3));
@@ -305,7 +306,7 @@
     const boost = t < plumeBoostUntil ? 2.2 : 1;
     const pa = Math.sin(t * c.plume[1] * boost) * c.plume[0] * boost * m;
     const ps = S.plume.step(0, f);
-    plume.setAttribute('transform', `translate(${BASE.plume[0]} ${BASE.plume[1]}) rotate(${(-24 + pa + ps - lean * .6).toFixed(2)}) scale(${(1 + Math.sin(t * c.plume[1] * 1.3) * .03 * boost).toFixed(3)})`);
+    plume.setAttribute('transform', `translate(${BASE.plume[0]} ${BASE.plume[1]}) rotate(${(-24 + pa + ps - lean * .6).toFixed(2)}) scale(${(GROW.plume * (1 + Math.sin(t * c.plume[1] * 1.3) * .03 * boost)).toFixed(3)})`);
 
     // mirada
     let lx = 0, ly = 0;
@@ -603,6 +604,8 @@
           nowIso: (() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); })(),
           agenda: agendaForAI(),
           history: history.slice(-12).map(h => ({ role: h.role, text: h.text })),
+          memory: memory.slice(-50).map(m => m.t),
+          life: lifeForAI(),
         }),
       });
       const data = await r.json().catch(() => ({}));
@@ -611,6 +614,10 @@
       addHistory('user', text);
       if (!data.error) addHistory('model', reply);
       const acted = doAction(data.action);
+      if (Array.isArray(data.forget) && data.forget.length) forget(data.forget);
+      const learned = remember(data.remember);
+      grow('chat', typeof data.topic === 'string' ? data.topic.slice(0, 40) : '');
+      if (learned.length) setTimeout(() => setCaption('Lo recordaré: ' + learned[0].charAt(0).toLowerCase() + learned[0].slice(1)), 400);
       const after = acted ? 'reminder' : (EMOTION[String(data.emotion || '').toLowerCase()] || 'idle');
       if (after === 'happy' || acted) sea.burst(6);
       busy = false;
@@ -633,7 +640,7 @@
     items = store.get('sb_timers', []).map(t => ({ id: t.id, at: t.end, label: t.label, kind: 'timer' }));
     store.set('sb_items', items);
   }
-  items = items.filter(t => t.at > Date.now() - 6 * 3600e3);
+  items = items.filter(t => t.at > Date.now() - 3 * 864e5);
   const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const pending = () => items.filter(t => !t.done).sort((a, b) => a.at - b.at);
   function saveItems() { store.set('sb_items', items); renderTimers(); renderAgenda(); try { renderCards(); } catch {} }
@@ -670,27 +677,51 @@
     const badge = $('dayCount');
     badge.textContent = n; badge.hidden = !n;
   }
+  let monthView = null;
   function renderAgenda() {
     const box = $('agenda');
     if (!box) return;
     box.textContent = '';
-    const list = pending();
-    if (!list.length) {
-      const p = document.createElement('p'); p.className = 'empty';
-      p.textContent = 'No tienes nada apuntado. Dile a Sea Bunny, por ejemplo: «Recuérdame mañana a las 9 llamar a Marco».';
-      box.append(p);
+    const base = monthView || new Date(selDay);
+    const y = base.getFullYear(), mo = base.getMonth();
+    const head = document.createElement('div'); head.className = 'mhead';
+    const prev = document.createElement('button'); prev.type = 'button'; prev.className = 'ibtn small'; prev.setAttribute('aria-label', 'Mes anterior');
+    prev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
+    const next = prev.cloneNode(true); next.setAttribute('aria-label', 'Mes siguiente'); next.querySelector('path').setAttribute('d', 'M9 6l6 6-6 6');
+    const title = document.createElement('b');
+    const t = new Date(y, mo, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+    title.textContent = t.charAt(0).toUpperCase() + t.slice(1);
+    prev.onclick = () => { monthView = new Date(y, mo - 1, 1); renderAgenda(); };
+    next.onclick = () => { monthView = new Date(y, mo + 1, 1); renderAgenda(); };
+    head.append(prev, title, next); box.append(head);
+    const grid = document.createElement('div'); grid.className = 'mgrid';
+    for (const w of ['L', 'M', 'X', 'J', 'V', 'S', 'D']) { const s = document.createElement('span'); s.className = 'wd'; s.textContent = w; grid.append(s); }
+    const first = new Date(y, mo, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, mo + 1, 0).getDate();
+    for (let i = 0; i < lead; i++) grid.append(document.createElement('span'));
+    const today = dayStart(Date.now());
+    for (let d = 1; d <= days; d++) {
+      const day = new Date(y, mo, d).getTime();
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = d;
+      if (day === today) b.classList.add('today');
+      if (day === selDay) b.setAttribute('aria-current', 'date');
+      const n = items.filter(t => !t.done && dayStart(t.at) === day).length;
+      if (n) { b.classList.add('has'); b.setAttribute('aria-label', d + ', ' + n + (n === 1 ? ' cosa' : ' cosas')); }
+      b.onclick = () => { monthView = null; closeSheet(); selectDay(day); setTimeout(() => $('agendaSec').scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); };
+      grid.append(b);
     }
-    let lastDay = '';
-    for (const t of list) {
-      const d = new Date(t.at);
-      const day = whenText(t.at).replace(/ \d.*$/, '');
-      if (day !== lastDay) { const s = document.createElement('p'); s.className = 'day'; s.textContent = day; box.append(s); lastDay = day; }
-      const row = document.createElement('div'); row.className = 'item';
-      const tm = document.createElement('time'); tm.textContent = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-      const name = document.createElement('span'); name.textContent = (t.kind === 'timer' ? 'Temporizador · ' : '') + t.label;
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'ibtn small'; x.innerHTML = X_ICON; x.setAttribute('aria-label', 'Borrar ' + t.label);
-      x.onclick = () => removeItem(t.id);
-      row.append(tm, name, x); box.append(row);
+    box.append(grid);
+    // lo próximo, para tener una vista rápida
+    const up = pending().slice(0, 6);
+    const h = document.createElement('p'); h.className = 'day plain'; h.textContent = up.length ? 'Lo próximo' : 'No tienes nada pendiente';
+    box.append(h);
+    for (const it of up) {
+      const row = document.createElement('button'); row.type = 'button'; row.className = 'item';
+      const tm = document.createElement('time'); tm.textContent = whenText(it.at).replace(/^hoy /, '');
+      const name = document.createElement('span'); name.textContent = it.label;
+      row.append(name, tm);
+      row.onclick = () => { closeSheet(); selectDay(it.at); setTimeout(() => openItem(it.id), 380); };
+      box.append(row);
     }
     paintNotify();
   }
@@ -779,6 +810,8 @@
     if (a.type === 'routine' && (a.query || a.title)) { addRoutine(String(a.title || a.query), String(a.query || a.title)); return true; }
     if (a.type === 'save' && (a.text || a.title)) { addNote(String(a.title || 'Guardado'), String(a.text || a.title)); return true; }
     if (!at) return false;
+    if (a.kind === 'event') kind = 'event';
+    else if (a.type === 'alarm' || /despert|sveglia/i.test(a.label || '')) kind = kind === 'timer' ? kind : 'alarm';
     const item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), at, label: String(a.label || 'Sea Bunny').slice(0, 80), kind };
     items.push(item);
     saveItems();
@@ -789,7 +822,9 @@
     const now = Date.now();
     const due = items.filter(t => !t.done && t.at <= now);
     if (due.length) {
-      items = items.filter(t => !due.includes(t));
+      // no se borran: se quedan en su día marcados como "ya sonó"
+      for (const t of due) { t.done = true; t.fired = true; }
+      items = items.filter(t => t.kind !== 'timer' || !t.done);
       saveItems();
       const line = (due.some(t => t.kind === 'timer') ? '¡Tiempo! ' : '¡Te recuerdo! ') + due.map(t => t.label).join(', ') + '.';
       addHistory('model', line);
@@ -939,6 +974,7 @@
       pet.hug = false; faceOverride = null; purr(false);
       const secs = (performance.now() - pet.downAt) / 1000;
       love += secs; store.set('sb_love', Math.round(love));
+      if (secs > .8) grow('hug');
       hopStart = performance.now() / 1000; sea.burst(5); haptic([20, 40, 40]);
       if (secs > 2 && Math.random() < .5) { showBubble(pick(LINES.hugged)); hideBubbleLater(3500); }
       tempMood('happy', 1600);
@@ -983,6 +1019,7 @@
     const secs = pet.stroke;
     love += secs; store.set('sb_love', Math.round(love));
     if (secs > 1.2) {
+      grow('pet');
       hopStart = performance.now() / 1000;
       sea.burst(6);
       for (let i = 0; i < 4; i++) setTimeout(() => spawnHeart(200 + Math.random() * 80, 150, i === 0), i * 120);
@@ -1007,6 +1044,7 @@
       haptic([60, 40, 60, 40, 60]);
       return;
     }
+    if (taps.length === 1) grow('tap');
     if (taps.length === 5) { tempMood('confused', 1600); chirp(3, 1.3); haptic([40, 30, 40]); return; }
     if (hunger()) return feed();
     if (y < 150 && x > 150 && x < 310) {
@@ -1074,6 +1112,7 @@
   function feed() {
     const w = mealWindow();
     store.set('sb_fed', new Date().toDateString() + w);
+    grow('feed');
     faceOverride = { eyes: 'happy', mouth: 'kiss', until: performance.now() / 1000 + 1.4 };
     showBubble(pick(LINES.fed)); hideBubbleLater(3500);
     tempMood('happy', 2200);
@@ -1204,10 +1243,11 @@
   }, 5000);
 
   // ---------- Escribir ----------
-  function openTyper(msg) {
+  function openTyper(msg, prefill) {
     $('dock').hidden = true; $('form').hidden = false;
     if (msg) setCaption(msg);
-    setTimeout(() => input.focus(), 50);
+    if (prefill) input.value = prefill;
+    setTimeout(() => { input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch {} }, 50);
   }
   function closeTyper() {
     $('form').hidden = true; $('dock').hidden = false;
@@ -1236,39 +1276,153 @@
     if (!c.data.items || !c.data.items.length) return 'Hoy no he encontrado nada nuevo';
     return c.data.headline || c.data.items[0].title;
   }
-  // "Hoy": una lista, no tarjetas. Primero lo que caduca hoy, luego rutinas y guardados.
-  const KIND_META = { news: 'Noticias', topic: 'Rutina', note: 'Guardado', places: 'Reserva' };
-  function renderCards() {
-    const box = $('cards');
-    if (!box) return;
+  // ---------- Hoy: agenda por días + "Para ti" ----------
+  // Dos cosas distintas, dos formas distintas: lo que tienes que hacer (filas con hora)
+  // y lo que Sea Bunny te prepara (tarjetas que se deslizan).
+  const KIND_META = { news: 'Noticias', topic: 'Cada mañana', note: 'Guardado', places: 'Sitios' };
+  ICONS.places = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  const ITEM_ICONS = {
+    reminder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
+    alarm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 1.5M5 4 2.5 6.5M19 4l2.5 2.5"/></svg>',
+    timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>',
+    event: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  };
+  const ITEM_NAME = { reminder: 'Recordatorio', alarm: 'Despertador', timer: 'Temporizador', event: 'Evento' };
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg>';
+  const dayStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+  let selDay = dayStart(Date.now());
+  const itemsOn = day => items.filter(t => dayStart(t.at) === day).sort((a, b) => a.at - b.at);
+  const hasItems = day => items.some(t => !t.done && dayStart(t.at) === day);
+  function dayTitle(day) {
+    const diff = Math.round((day - dayStart(Date.now())) / 864e5);
+    if (diff === 0) return 'Hoy';
+    if (diff === 1) return 'Mañana';
+    if (diff === -1) return 'Ayer';
+    const s = new Date(day).toLocaleDateString('es-ES', diff > 6 || diff < 0 ? { weekday: 'long', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function selectDay(day) {
+    selDay = dayStart(day);
+    renderCards();
+    const b = document.querySelector('.week [aria-selected=true]');
+    if (b) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }
+  function renderWeek() {
+    const box = $('week'); if (!box) return;
     box.textContent = '';
-    const rows = [];
-    const news = cards.find(c => c.kind === 'news');
-    if (news) rows.push({ card: news });
-    const end = new Date(); end.setHours(23, 59, 59, 999); end.setDate(end.getDate() + 1);
-    for (const t of pending().filter(t => t.at <= end.getTime()).slice(0, 2)) rows.push({ item: t });
-    for (const c of cards) if (c !== news) rows.push({ card: c });
-    for (const r of rows.slice(0, 5)) {
-      const li = document.createElement('li');
+    const today = dayStart(Date.now());
+    // 3 semanas desde hoy; si eliges un día más lejos en el calendario, la tira empieza ahí
+    const from = selDay > today + 20 * 864e5 ? selDay - 3 * 864e5 : today;
+    for (let i = 0; i < 21; i++) {
+      const d = new Date(from); d.setDate(d.getDate() + i);
+      const day = d.getTime();
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'row';
-      const t = document.createElement('span'), m = document.createElement('span');
-      m.className = 'meta';
-      if (r.card) {
-        const c = r.card;
-        if (c.loading) b.classList.add('loading');
-        t.textContent = c.kind === 'news' ? (c.data && c.data.items && c.data.items[0] ? c.data.items[0].title : 'Noticias del día') : c.title;
-        if (!c.seen) { const dot = document.createElement('i'); dot.setAttribute('aria-label', 'nuevo'); m.append(dot); }
-        m.append(document.createTextNode(c.loading ? 'Preparando…' : KIND_META[c.kind]));
-        b.onclick = () => openCard(c.id);
-      } else {
-        t.textContent = r.item.label;
-        m.textContent = whenText(r.item.at).replace(/^hoy /, '');
-        b.onclick = () => openSheet('daySheet');
-      }
-      b.append(t, m); li.append(b); box.append(li);
+      b.type = 'button'; b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', day === selDay);
+      b.setAttribute('aria-label', d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) + (hasItems(day) ? ', tiene cosas' : ''));
+      if (day === today) b.classList.add('today');
+      const w = document.createElement('small'); w.textContent = d.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '').slice(0, 3);
+      const n = document.createElement('b'); n.textContent = d.getDate();
+      const dot = document.createElement('i'); dot.hidden = !hasItems(day);
+      b.append(w, n, dot);
+      b.onclick = () => { haptic(10); selectDay(day); };
+      box.append(b);
     }
   }
+  function renderTasks() {
+    const box = $('tasks'); if (!box) return;
+    box.textContent = '';
+    $('agH').textContent = dayTitle(selDay);
+    const list = itemsOn(selDay);
+    if (!list.length) {
+      const li = document.createElement('li'); li.className = 'none';
+      const p = document.createElement('p');
+      p.textContent = selDay === dayStart(Date.now()) ? 'Nada apuntado para hoy.' : 'Nada apuntado este día.';
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'act';
+      add.textContent = 'Añadir recordatorio';
+      add.onclick = () => openTyper(null, 'Recuérdame ' + (selDay === dayStart(Date.now()) ? 'hoy' : selDay === dayStart(Date.now() + 864e5) ? 'mañana' : 'el ' + new Date(selDay).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' })) + ' a las ');
+      li.append(p, add); box.append(li);
+      return;
+    }
+    for (const t of list) {
+      const li = document.createElement('li'); li.className = 'task' + (t.done ? ' done' : '');
+      const kind = ITEM_ICONS[t.kind] ? t.kind : 'reminder';
+      const main = document.createElement('button'); main.type = 'button'; main.className = 'task-main';
+      const tm = document.createElement('time'); tm.textContent = new Date(t.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const txt = document.createElement('span'); txt.className = 'task-txt';
+      const b = document.createElement('b'); b.textContent = t.label;
+      const s = document.createElement('small'); s.innerHTML = ITEM_ICONS[kind]; s.append(document.createTextNode(t.done ? (t.fired ? 'Ya sonó' : 'Hecho') : ITEM_NAME[kind]));
+      txt.append(b, s); main.append(tm, txt);
+      main.onclick = () => openItem(t.id);
+      const chk = document.createElement('button'); chk.type = 'button'; chk.className = 'chk';
+      chk.setAttribute('aria-pressed', !!t.done);
+      chk.setAttribute('aria-label', (t.done ? 'Desmarcar ' : 'Marcar como hecho: ') + t.label);
+      chk.innerHTML = CHECK;
+      chk.onclick = () => toggleDone(t.id);
+      li.append(main, chk); box.append(li);
+    }
+  }
+  function toggleDone(id) {
+    const t = items.find(o => o.id === id); if (!t) return;
+    t.done = !t.done;
+    if (t.done) {
+      haptic([18, 40, 18]);
+      if (t.msg) { fetch('/api/remind', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId: t.msg }) }).catch(() => {}); t.msg = null; }
+      try { grow('done'); } catch {}
+      if (!busy) { faceOverride = { eyes: 'happy', mouth: 'grin', until: performance.now() / 1000 + 1 }; sea.burst(4); }
+    } else { t.fired = false; if (t.at > Date.now()) schedulePush(t); }
+    saveItems();
+  }
+  function openItem(id) {
+    const t = items.find(o => o.id === id); if (!t) return;
+    const kind = ITEM_ICONS[t.kind] ? t.kind : 'reminder';
+    openActionSheet(t.label, body => {
+      const p = document.createElement('p'); p.className = 'brief-head';
+      p.textContent = ITEM_NAME[kind] + ' · ' + whenText(t.at) + (t.done ? ' · hecho' : '');
+      body.append(p);
+      const row = document.createElement('div'); row.className = 'acts';
+      const done = document.createElement('button'); done.type = 'button'; done.className = 'act primary';
+      done.textContent = t.done ? 'Desmarcar' : 'Marcar como hecho';
+      done.onclick = () => { toggleDone(t.id); closeSheet(); };
+      row.append(done);
+      const d = new Date(t.at), iso = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+      const g = gcalLink(t.label, iso, 60); if (g) row.append(btn('Añadir a Google Calendar', g));
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'act'; del.textContent = 'Borrar';
+      del.onclick = () => { removeItem(t.id); closeSheet(); };
+      row.append(del);
+      body.append(row);
+    });
+  }
+  function cardMeta(c) {
+    if (c.loading) return 'Preparando…';
+    if (c.kind === 'news') return c.data ? 'Actualizadas ' + whenAgo(c.at) : 'Toca para prepararlas';
+    if (c.kind === 'topic') return c.data && c.data.items && c.data.items[0] ? c.data.items[0].title : 'Se actualiza cada mañana';
+    if (c.kind === 'places') { const n = c.data && c.data.places ? c.data.places.length : 0; return n ? n + (n === 1 ? ' sitio para reservar' : ' sitios para reservar') : 'Sin resultados'; }
+    return c.text || '';
+  }
+  function renderForYou() {
+    const box = $('cards'); if (!box) return;
+    box.textContent = '';
+    const order = [...cards.filter(c => c.kind === 'news'), ...cards.filter(c => c.kind !== 'news')];
+    for (const c of order) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'card' + (c.loading ? ' loading' : '') + (c.seen ? '' : ' new');
+      const top = document.createElement('span'); top.className = 'card-k';
+      top.innerHTML = ICONS[c.kind] || ICONS.note;
+      top.append(document.createTextNode(KIND_META[c.kind] || 'Guardado'));
+      if (!c.seen && !c.loading) { const n = document.createElement('em'); n.textContent = 'Nuevo'; top.append(n); }
+      const h = document.createElement('b');
+      h.textContent = c.kind === 'news' ? (c.data && c.data.items && c.data.items[0] ? c.data.items[0].title : 'Noticias del día') : c.title;
+      const m = document.createElement('small'); m.textContent = cardMeta(c);
+      b.append(top, h, m);
+      b.onclick = () => openCard(c.id);
+      box.append(b);
+    }
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'card add';
+    add.innerHTML = '<span class="card-k">' + ICONS.topic + 'Nueva rutina</span><b>¿Qué quieres que te cuente cada mañana?</b><small>Por ejemplo: el Real Madrid, IA, Milán</small>';
+    add.onclick = () => openTyper(null, 'Cada mañana cuéntame las novedades de ');
+    box.append(add);
+  }
+  function renderCards() { renderWeek(); renderTasks(); renderForYou(); }
   async function refreshCard(c, force) {
     if (c.kind === 'note' || c.kind === 'places' || c.loading) return;
     c.loading = true; renderCards(); if (openCardId === c.id) renderCardDetail();
@@ -1392,7 +1546,7 @@
     c.loading = false; saveCards(); renderCards();
     openCard(c.id);
     // si dijo día y hora, lo apunta para avisarle
-    if (a.date && a.time) doAction({ type: 'reminder', at: a.date + 'T' + a.time, label: c.title });
+    if (a.date && a.time) doAction({ type: 'reminder', at: a.date + 'T' + a.time, label: c.title, kind: 'event' });
   }
   function renderPlaces(c, body) {
     const req = c.req || {};
@@ -1439,10 +1593,10 @@
     });
   }
   function openCalendar(a) {
-    doAction({ type: 'reminder', at: a.start, label: a.title });
+    doAction({ type: 'reminder', at: a.start, label: a.title, kind: 'event' });
     openActionSheet(a.title, body => {
       const p = document.createElement('p'); p.className = 'brief-head';
-      p.textContent = whenText(new Date(a.start).getTime()) + (a.place ? ' · ' + a.place : '') + '. Ya te lo he apuntado en Recordatorios.';
+      p.textContent = whenText(new Date(a.start).getTime()) + (a.place ? ' · ' + a.place : '') + '. Ya está en tu agenda, en su día.';
       body.append(p);
       const row = document.createElement('div'); row.className = 'acts';
       const g = gcalLink(a.title, a.start, a.minutes, a.place); if (g) row.append(btn('Añadir a Google Calendar', g, true));
@@ -1479,6 +1633,171 @@
   }
   $('clearHist').addEventListener('click', () => { history = []; store.set('sb_history', history); renderHistory(); });
 
+  // ---------- Memoria: lo que Sea Bunny sabe de ti ----------
+  // Se guarda solo en este móvil. Se envía al modelo en cada charla para que te conozca.
+  let memory = store.get('sb_memory', []);
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w ]/g, '').trim();
+  function remember(list) {
+    const added = [];
+    for (const raw of (Array.isArray(list) ? list : []).slice(0, 3)) {
+      const t = String(raw || '').trim().slice(0, 160);
+      if (t.length < 4) continue;
+      if (/\b(\d{4}[ -]?){3}\d{4}\b|contrase|password|iban|pin\b/i.test(t)) continue; // nada de datos bancarios ni claves
+      const n = norm(t);
+      const same = memory.findIndex(m => norm(m.t) === n || norm(m.t).includes(n) || n.includes(norm(m.t)));
+      if (same >= 0) memory[same] = { t, at: Date.now() };
+      else { memory.push({ t, at: Date.now() }); added.push(t); }
+    }
+    if (memory.length > 80) memory = memory.slice(-80);
+    store.set('sb_memory', memory);
+    return added;
+  }
+  function forget(list) {
+    for (const raw of (Array.isArray(list) ? list : [])) {
+      const n = norm(raw);
+      if (!n) continue;
+      memory = memory.filter(m => !(norm(m.t).includes(n) || n.includes(norm(m.t))));
+    }
+    store.set('sb_memory', memory);
+  }
+  function paintMemory() {
+    const box = $('memList'); if (!box) return;
+    box.textContent = '';
+    $('memEmpty').hidden = memory.length > 0;
+    $('memClear').hidden = !memory.length;
+    for (const m of memory.slice().reverse()) {
+      const li = document.createElement('li');
+      const s = document.createElement('span'); s.textContent = m.t;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'ibtn small'; x.innerHTML = X_ICON; x.setAttribute('aria-label', 'Olvidar: ' + m.t);
+      x.onclick = () => { memory = memory.filter(o => o !== m); store.set('sb_memory', memory); paintMemory(); };
+      li.append(s, x); box.append(li);
+    }
+  }
+  $('memClear').addEventListener('click', () => { memory = []; store.set('sb_memory', memory); paintMemory(); });
+
+  // ---------- Vida propia: crece, cambia de carácter y escribe su diario ----------
+  const STAGES = [
+    { xp: 0, name: 'Recién nacido', size: .9, plume: .74, gift: 'Acaba de salir del huevo: duerme mucho y se asusta un poco.' },
+    { xp: 60, name: 'Pequeñín', size: .94, plume: .86, gift: 'Ya te reconoce y te pide mimos cuando te echa de menos.' },
+    { xp: 220, name: 'Joven', size: .97, plume: .96, gift: 'Le ha crecido el penacho y se ríe más cuando juegas con él.' },
+    { xp: 600, name: 'Adulto', size: 1, plume: 1.04, gift: 'Te conoce bien: se adelanta y te recuerda tus cosas.' },
+    { xp: 1400, name: 'Sabio del mar', size: 1, plume: 1.12, gift: 'Penacho de gala. Cuenta historias del fondo del mar.' },
+  ];
+  const TRAITS = { mimos: 'Mimoso', curioso: 'Curioso', juego: 'Juguetón' };
+  const TRAIT_TONE = { mimos: 'muy cariñoso y mimoso', curioso: 'curioso y preguntón, le encanta aprender cosas nuevas contigo', juego: 'juguetón y bromista' };
+  const todayKey = () => new Date().toDateString();
+  let life = store.get('sb_life', null);
+  if (!life) {
+    // quien ya lo usaba no empieza de cero: cuenta lo que habéis hecho juntos
+    const past = Math.min(400, Math.round((store.get('sb_love', 0) || 0) / 3 + history.length * 1.5));
+    const firstTs = history.reduce((m, h) => (h.ts && h.ts > 1e12 && h.ts < m ? h.ts : m), Date.now());
+    life = { born: firstTs, xp: past, traits: { mimos: 1, curioso: 1, juego: 1 }, streak: 1, last: todayKey(), day: { k: todayKey(), pets: 0, chats: 0, taps: 0, fed: 0, done: 0, about: [] }, diary: [] };
+  }
+  const stageOf = xp => { let s = 0; STAGES.forEach((st, i) => { if (xp >= st.xp) s = i; }); return s; };
+  function applyGrowth() { const st = STAGES[stageOf(life.xp)]; GROW.size = st.size; GROW.plume = st.plume; }
+  const saveLife = () => store.set('sb_life', life);
+  const ADVENTURES = [
+    'Mientras no estabas, una medusa pasó a saludarme. Era muy transparente.',
+    'He contado las burbujas de la pecera: 214. Luego me he perdido.',
+    'He soñado que nadaba hasta el Duomo. Había palomas submarinas.',
+    'Hoy he practicado poner caras graciosas para cuando vuelvas.',
+    'Un pez payaso me ha contado un chiste malísimo. Me he reído igual.',
+    'He ordenado mis algas por colores. Ha quedado precioso.',
+    'He intentado silbar. Los conejitos de mar no sabemos.',
+    'He echado una siesta larguísima encima de una piedra calentita.',
+  ];
+  function writeDiary(d) {
+    const bits = [];
+    if (!d.pets && !d.chats && !d.taps) bits.push('No viniste a verme. Te esperé un buen rato.');
+    else {
+      if (d.chats) bits.push(d.chats === 1 ? 'Hablamos un ratito.' : 'Hablamos ' + d.chats + ' veces.');
+      if (d.about && d.about.length) bits.push('Me preguntaste por ' + d.about.slice(-2).join(' y ') + '.');
+      if (d.pets >= 3) bits.push('Me diste muchos mimos.'); else if (d.pets) bits.push('Me hiciste un mimo.');
+      if (d.done) bits.push('Tachaste ' + d.done + (d.done === 1 ? ' cosa' : ' cosas') + ' de tu lista. ¡Bien!');
+      if (d.fed) bits.push('Me diste de comer.');
+    }
+    bits.push(ADVENTURES[Math.floor(Math.random() * ADVENTURES.length)]);
+    life.diary.unshift({ k: d.k, t: bits.join(' ') });
+    life.diary = life.diary.slice(0, 40);
+  }
+  function rollDay() {
+    const k = todayKey();
+    if (life.day && life.day.k === k) return false;
+    if (life.day) writeDiary(life.day);
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    life.streak = life.last === y.toDateString() ? (life.streak || 0) + 1 : 1;
+    life.last = k;
+    life.day = { k, pets: 0, chats: 0, taps: 0, fed: 0, done: 0, about: [] };
+    life.xp += 5 + Math.min(10, life.streak);
+    saveLife();
+    return true;
+  }
+  const XP = { chat: 4, pet: 2, hug: 3, tap: .5, feed: 3, done: 2 };
+  function grow(what, about) {
+    rollDay();
+    const before = stageOf(life.xp);
+    life.xp = Math.round((life.xp + (XP[what] || 1)) * 10) / 10;
+    const d = life.day;
+    if (what === 'chat') { d.chats++; life.traits.curioso += 1; if (about) { d.about.push(about); d.about = d.about.slice(-4); } }
+    if (what === 'pet' || what === 'hug') { d.pets++; life.traits.mimos += what === 'hug' ? 1.5 : 1; }
+    if (what === 'tap') { d.taps++; life.traits.juego += .4; }
+    if (what === 'feed') { d.fed++; life.traits.mimos += .5; }
+    if (what === 'done') d.done++;
+    saveLife();
+    const after = stageOf(life.xp);
+    if (after > before) levelUp(after);
+  }
+  function levelUp(i) {
+    applyGrowth();
+    const st = STAGES[i];
+    hopStart = performance.now() / 1000;
+    sea.burst(14);
+    for (let k = 0; k < 6; k++) setTimeout(() => spawnHeart(180 + Math.random() * 110, 150, k % 2 === 0), k * 140);
+    faceOverride = { eyes: 'star', mouth: 'grin', until: performance.now() / 1000 + 2.2 };
+    haptic([30, 60, 30, 60, 60]);
+    chirp(7, 1.6);
+    setTimeout(() => { showBubble('¡He crecido! Ahora soy ' + st.name.toLowerCase() + '.', 1200); hideBubbleLater(7000); }, 600);
+    life.diary.unshift({ k: todayKey(), t: '¡Hoy he crecido! Ya soy ' + st.name.toLowerCase() + '. ' + st.gift });
+    saveLife();
+  }
+  const topTrait = () => Object.entries(life.traits).sort((a, b) => b[1] - a[1])[0][0];
+  const ageDays = () => Math.max(1, Math.floor((Date.now() - life.born) / 864e5) + 1);
+  // Lo que el modelo sabe de su propia vida, para hablar con su carácter
+  const lifeForAI = () => ({ days: ageDays(), stage: STAGES[stageOf(life.xp)].name, persona: TRAIT_TONE[topTrait()], yesterday: life.diary[0] ? life.diary[0].t : '' });
+  function paintLife() {
+    const i = stageOf(life.xp), st = STAGES[i], nx = STAGES[i + 1];
+    $('lifeStage').textContent = st.name;
+    const days = ageDays();
+    $('lifeAge').textContent = days + (days === 1 ? ' día contigo' : ' días contigo') + (life.streak > 1 ? ' · ' + life.streak + ' días seguidos' : '');
+    $('lifeGift').textContent = st.gift;
+    const bar = $('lifeBar');
+    if (nx) {
+      const p = (life.xp - st.xp) / (nx.xp - st.xp);
+      bar.style.setProperty('--p', Math.max(.03, Math.min(1, p)).toFixed(3));
+      $('lifeNext').textContent = 'Le faltan ' + Math.ceil(nx.xp - life.xp) + ' puntos para ser ' + nx.name.toLowerCase() + '.';
+      bar.parentElement.hidden = false;
+    } else { $('lifeNext').textContent = 'Ha llegado a lo más alto. Ahora solo le queda quererte.'; bar.parentElement.hidden = true; }
+    const tr = $('lifeTraits'); tr.textContent = '';
+    const total = Object.values(life.traits).reduce((a, b) => a + b, 0);
+    for (const [k, v] of Object.entries(life.traits).sort((a, b) => b[1] - a[1])) {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.textContent = TRAITS[k];
+      const m = document.createElement('i'); m.style.setProperty('--p', (v / total).toFixed(3));
+      li.append(n, m); tr.append(li);
+    }
+    const dl = $('lifeDiary'); dl.textContent = '';
+    if (!life.diary.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Mañana escribirá su primera página sobre lo que habéis hecho hoy.'; dl.append(p); }
+    for (const e of life.diary.slice(0, 14)) {
+      const d = new Date(e.k);
+      const item = document.createElement('div'); item.className = 'entry';
+      const h = document.createElement('p'); h.className = 'day'; h.textContent = isNaN(d) ? e.k : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+      const p = document.createElement('p'); p.textContent = e.t;
+      item.append(h, p); dl.append(item);
+    }
+  }
+  const newDay = rollDay();
+  applyGrowth();
+
   // ---------- Hojas inferiores ----------
   const scrim = $('scrim');
   let openSheetEl = null, lastFocus = null;
@@ -1486,7 +1805,8 @@
     const sh = $(id);
     lastFocus = document.activeElement;
     if (id === 'historySheet') renderHistory();
-    if (id === 'settingsSheet') paintSettings();
+    if (id === 'settingsSheet') { paintSettings(); paintMemory(); }
+    if (id === 'lifeSheet') paintLife();
     if (id === 'daySheet') renderAgenda();
     scrim.hidden = false;
     requestAnimationFrame(() => { scrim.classList.add('on'); sh.classList.add('open'); });
@@ -1507,7 +1827,8 @@
     lastFocus && lastFocus.focus && lastFocus.focus();
   }
   $('chatBtn').addEventListener('click', () => openSheet('historySheet'));
-  $('dayBtn').addEventListener('click', () => openSheet('daySheet'));
+  $('dayBtn').addEventListener('click', () => { monthView = null; openSheet('daySheet'); });
+  $('lifeBtn').addEventListener('click', () => openSheet('lifeSheet'));
   $('notifyBtn').addEventListener('click', askNotify);
   $('settingsBtn').addEventListener('click', () => { unlockAudio(); openSheet('settingsSheet'); });
   scrim.addEventListener('click', closeSheet);
@@ -1535,6 +1856,22 @@
     speak(line, 'happy');
   });
 
+  // ---------- Al bajar: el bunny se queda arriba en pequeño ----------
+  const scroller = $('scroll'), mini = $('mini');
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => {
+      const on = e.intersectionRatio < .2;
+      if (on) $('miniSay').textContent = (bubble.textContent || '').trim() || 'Sea Bunny';
+      mini.classList.toggle('on', on);
+      mini.setAttribute('aria-hidden', !on);
+      $('miniBtn').tabIndex = on ? 0 : -1;
+    }, { root: scroller, threshold: [0, .2, .5] }).observe($('stage'));
+  }
+  $('miniBtn').addEventListener('click', () => scroller.scrollTo({ top: 0, behavior: 'smooth' }));
+  // si te habla mientras estás abajo, lo ves en la barrita
+  new MutationObserver(() => { if (mini.classList.contains('on')) $('miniSay').textContent = (bubble.textContent || '').trim() || 'Sea Bunny'; })
+    .observe(bubble, { childList: true, characterData: true, subtree: true });
+
   // ---------- Arranque ----------
   applyTod();
   if (history.length) $('chips').hidden = true;
@@ -1558,6 +1895,10 @@
       if (todays.length === 1) line = '¡Buenos días! Hoy tienes: ' + todays[0].label + ', ' + whenText(todays[0].at).replace('hoy ', 'a las ') + '.';
       else if (todays.length > 1) line = '¡Buenos días! Hoy tienes ' + todays.length + ' cosas apuntadas; la primera, ' + todays[0].label + '.';
     }
+    if (!line && newDay && life.diary[0] && Math.random() < .6) {
+      const adv = life.diary[0].t.split('. ').pop();
+      line = adv.endsWith('.') ? adv : adv + '.';
+    }
     line = line || lineForNow() || (() => {
       const h = new Date().getHours();
       return h < 6 ? 'Shh… estaba durmiendo.' : h < 13 ? 'Buenos días.' : h < 20 ? 'Aquí estoy, cuando quieras.' : 'Buenas noches.';
@@ -1572,6 +1913,7 @@
     if (document.hidden) { hiddenAt = Date.now(); store.set('sb_seen', Date.now()); return; }
     applyTod(); sea.recolor(); dressUp();
     if (!busy && !listening) setMood(resting());
+    if (rollDay()) applyGrowth();
     if (Date.now() - hiddenAt > 10 * 60e3) greet();
     refreshDue();
   });
@@ -1580,6 +1922,6 @@
   // Para pruebas
   window.seaBunny = { mood: setMood, say: t => { showBubble(t); }, caption: setCaption, tod: v => { document.body.dataset.tod = v; sea.recolor(); }, sheet: openSheet, typer: openTyper,
     wear,
-    cards: () => cards, addRoutine, addNote,
+    cards: () => cards, addRoutine, addNote, life: () => life, grow, memory: () => memory, remember,
     face: (e, m) => { faceOverride = { eyes: e, mouth: m, until: 1e9 }; }, heart: () => spawnHeart(240, 160, true) };
 })();

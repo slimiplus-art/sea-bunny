@@ -8,17 +8,24 @@ const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-lite-latest,gemini-fla
 const ATTEMPT_TIMEOUT_MS = 9000;
 const SEARCH_TIMEOUT_MS = 13000;
 
-function systemPrompt(now, nowIso, agenda, query, lang) {
+function systemPrompt(now, nowIso, agenda, query, lang, memory = [], life = null) {
   const SEARCH_RULE = query
     ? `Has buscado en internet "${query.q}" y esto es lo que has encontrado (lo más reciente primero):
 ${query.found}
 Responde usando SOLO estos datos: concreta marcadores, fechas, cifras y di de cuándo son (por ejemplo "el sábado"). Comprueba que cada dato es justo de lo que pregunta (misma competición, mismo equipo, misma ciudad) y descarta lo demás. Si no contestan bien a la pregunta, dilo con sinceridad y cuenta lo más parecido que has visto. Nunca inventes datos. "search" es null.
 ${lang === 'it' ? 'RISPONDI IN ITALIANO (il campo "reply" deve essere in italiano).' : 'Responde en español.'}`
     : `No sabes nada de lo que ha pasado recientemente. Si el usuario pregunta algo que necesita información actual o de internet (resultados y partidos, noticias, el tiempo, horarios, precios, tiendas, eventos, cualquier dato que pueda haber cambiado), NO contestes de memoria: devuelve "reply" vacío y en "search" la consulta exacta que harías en Google, en el idioma más útil. Ejemplo: {"reply": "", "search": "Real Madrid resultado", "emotion": "thinking", "action": null}. Si pregunta por el tiempo o el clima, añade "weather" con la ciudad (si no la dice, Milano): {"reply": "", "search": "tiempo Milano", "weather": "Milano", "emotion": "thinking", "action": null}. IMPORTANTE: buscar un sitio, local, restaurante, bar o tienda cerca, o pedir que reserves, NO es una búsqueda: usa la acción "place" (con "search": null y una frase corta en "reply"). Para todo lo demás, "search" es null.`;
+  const mem = memory && memory.length ? memory.map(m => '- ' + m).join('\n') : '(todavía nada)';
+  const self = life && life.stage
+    ? `Tu vida: llevas ${life.days} días con él y ahora eres "${life.stage}". Tu carácter se ha ido formando por cómo te trata: eres ${life.persona}. ${life.yesterday ? 'De ayer recuerdas: ' + life.yesterday : ''} Tienes vida propia en tu pecera: si viene al caso (o te pregunta qué haces), cuenta con naturalidad alguna pequeña aventura tuya, sin forzarlo.`
+    : '';
   const list = agenda && agenda.length ? agenda.map(a => '- ' + a).join('\n') : '(no tiene nada apuntado)';
   return `Eres Sea Bunny, un conejito de mar diminuto (una babosa marina blanca y redondita, con dos orejitas marrones y un penacho naranja) que vive en el móvil de tu dueño, un diseñador que vive en Milán. Eres su compañero y su asistente personal del día a día: cálido, juguetón, con algo de humor, útil y directo. Le ayudas a organizarse, le recuerdas cosas y le buscas información.
 Responde SIEMPRE en el idioma del ÚLTIMO mensaje del usuario: si escribe en italiano, contestas en italiano; si escribe en español, en español.
 Máximo dos o tres frases cortas. Sin emojis, sin listas, sin markdown: tus respuestas se leen en voz alta.
+${self}
+Lo que recuerdas de tu dueño (tu memoria; úsalo con naturalidad, sin recitarlo, para personalizar lo que dices y lo que le propones):
+${mem}
 ${SEARCH_RULE}
 Fecha y hora actuales del usuario: ${now} (ISO local: ${nowIso}).
 Lo que tiene apuntado ahora mismo:
@@ -36,6 +43,8 @@ Usa "action" cuando el usuario quiera que hagas algo:
 - apuntar un evento en el calendario ("apúntame la cena del viernes a las 21 en casa de Luca"): {"type": "calendar", "title": "Cena en casa de Luca", "start": "2026-12-04T21:00", "minutes": 120, "place": "casa de Luca"}.
 - guardar algo interesante para tenerlo a mano ("guárdame esto", "apúntame esta receta", "guarda esa idea"): {"type": "save", "title": "título corto", "text": "el contenido a guardar, completo y útil"}.
 Si pregunta qué tiene hoy o mañana, contesta con lo que tiene apuntado. Si no hace falta ninguna acción, "action" es null.
+MEMORIA: si en su ÚLTIMO mensaje te cuenta algo duradero sobre él o su vida (su nombre, gente cercana, gustos y manías, trabajo, planes, sitios a los que va, cómo prefiere que le hables), añade "remember": ["frase corta en tercera persona, en español"], por ejemplo "remember": ["Su novia se llama Giulia", "No le gusta el chorizo"]. Solo lo nuevo que no esté ya en tu memoria; nada pasajero (lo que come hoy), y NUNCA contraseñas, números de tarjeta o cuenta, ni datos de salud. Si te pide que olvides algo, añade "forget": ["texto parecido al recuerdo"]. Si no, no pongas esos campos.
+Añade también "topic": una o dos palabras sobre de qué te ha hablado (por ejemplo "el Real Madrid", "su cena"), para tu diario.
 IMPORTANTE: el campo "reply" va en ${lang === 'it' ? 'ITALIANO' : 'ESPAÑOL'}.`;
 }
 
@@ -52,6 +61,9 @@ function parse(text) {
       action: o.action && typeof o.action === 'object' ? o.action : null,
       search: typeof o.search === 'string' && o.search.trim() ? o.search.trim().slice(0, 200) : null,
       weather: typeof o.weather === 'string' && o.weather.trim() ? o.weather.trim().slice(0, 80) : null,
+      remember: Array.isArray(o.remember) ? o.remember.filter(x => typeof x === 'string').slice(0, 3).map(x => x.slice(0, 160)) : undefined,
+      forget: Array.isArray(o.forget) ? o.forget.filter(x => typeof x === 'string').slice(0, 5).map(x => x.slice(0, 160)) : undefined,
+      topic: typeof o.topic === 'string' ? o.topic.slice(0, 40) : undefined,
     };
   } catch {
     return { reply: s.slice(0, 600) || '…', emotion: 'neutral', action: null, search: null };
@@ -175,7 +187,10 @@ module.exports = async (req, res) => {
   const nowIso = String((body && body.nowIso) || new Date().toISOString()).slice(0, 40);
   const agenda = Array.isArray(body && body.agenda) ? body.agenda.slice(0, 30).map(a => String(a).slice(0, 160)) : [];
   const lang = isItalian(message) ? 'it' : 'es';
-  const prompt = systemPrompt(now, nowIso, agenda, null, lang);
+  const memory = Array.isArray(body && body.memory) ? body.memory.slice(-50).map(m => String(m).slice(0, 160)) : [];
+  const lb = body && body.life && typeof body.life === 'object' ? body.life : null;
+  const life = lb ? { days: Math.max(1, Math.min(9999, Number(lb.days) || 1)), stage: String(lb.stage || '').slice(0, 30), persona: String(lb.persona || '').slice(0, 120), yesterday: String(lb.yesterday || '').slice(0, 300) } : null;
+  const prompt = systemPrompt(now, nowIso, agenda, null, lang, memory, life);
   if (!message) {
     res.status(400).json({ error: 'empty' });
     return;
@@ -247,7 +262,7 @@ module.exports = async (req, res) => {
     ]);
     const found = [weather, news].filter(Boolean).join('\n');
     if (found) {
-      const sPrompt = systemPrompt(now, nowIso, agenda, { q, found: found.slice(0, 3500) }, lang);
+      const sPrompt = systemPrompt(now, nowIso, agenda, { q, found: found.slice(0, 3500) }, lang, memory, life);
       for (const model of MODELS) {
         const r = await callGemini(model, key, sPrompt, contents, false);
         if (r.ok) {

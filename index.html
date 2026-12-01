@@ -63,21 +63,92 @@ a{color:inherit}
 #bunny:active{cursor:grabbing}
 #bunny image{pointer-events:none}
 
-/* Hoy */
-.today{padding:6px 24px 0}
-.today-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 4px}
-.today-h h2{margin:0;font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:16px;font-weight:600;letter-spacing:-.01em}
-.today-h button{font-size:13px;font-weight:500;color:var(--ink-3);padding:8px 0 8px 12px}
-.rows{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;font-size:15px;min-height:46px}
-.row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .meta{flex:none;color:var(--ink-3);font-size:14px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
-.row .meta i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
-.row.loading .meta{opacity:.6}
-.rows:empty::after{content:"Nada pendiente. Pídele una rutina o un recordatorio.";display:block;padding:12px 0;color:var(--ink-3);font-size:14px;border-bottom:1px solid var(--line)}
+/* Scroll: el bunny arriba, tu agenda y lo que te prepara debajo */
+.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;position:relative}
+.scroll::-webkit-scrollbar{display:none}
+.stage{flex:none;height:max(230px,calc(100dvh - 470px))}
+.mini{position:sticky;top:0;z-index:3;height:0;overflow:visible}
+.mini button{position:absolute;left:12px;right:12px;top:8px;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:26px;background:var(--paper-2);
+  box-shadow:0 6px 18px -8px rgba(43,33,30,.35);border:1px solid var(--line);font-size:14px;color:var(--ink-2);text-align:left;
+  opacity:0;transform:translateY(-12px);pointer-events:none;transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.mini img{width:36px;height:36px;border-radius:12px;flex:none}
+.mini span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini.on button{opacity:1;transform:none;pointer-events:auto}
+.sec{padding:8px 24px 4px}
+.sec-h{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.sec-h h2{margin:0;font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.cal{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:20px;font-size:14px;font-weight:500;color:var(--ink)}
+.cal svg{width:16px;height:16px}
+.week{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:6px -24px 4px;padding:2px 24px 6px;scroll-snap-type:x proximity;scroll-padding-inline:24px}
+.week::-webkit-scrollbar{display:none}
+.week button{flex:none;width:46px;height:62px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;scroll-snap-align:start;position:relative;transition:background .2s}
+.week small{font-size:12px;font-weight:500;color:var(--ink-3);text-transform:capitalize}
+.week b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.week i{position:absolute;bottom:7px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.week .today b{color:var(--accent)}
+.week [aria-selected=true]{background:var(--ink);color:var(--paper)}
+.week [aria-selected=true] small{color:var(--paper);opacity:.75}
+.week [aria-selected=true] b{color:var(--paper)}
+.week [aria-selected=true] i{background:var(--paper)}
+.tasks{list-style:none;margin:0;padding:0}
+.task{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.task-main{flex:1;display:flex;align-items:flex-start;gap:14px;padding:13px 0;text-align:left}
+.task time{flex:none;width:46px;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
+.task-txt{flex:1;display:flex;flex-direction:column;gap:3px}
+.task-txt b{font-weight:500;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.task-txt small{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--ink-3)}
+.task-txt small svg{width:14px;height:14px;color:var(--accent)}
+.chk{flex:none;width:44px;height:44px;display:grid;place-items:center}
+.chk svg{width:26px;height:26px;padding:4px;border-radius:50%;border:1.6px solid var(--ink-3);color:transparent;transition:background .2s,color .2s,border-color .2s}
+.chk[aria-pressed=true] svg{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.task.done b{text-decoration:line-through;text-decoration-color:var(--ink-3);color:var(--ink-3)}
+.task.done time{color:var(--ink-3)}
+.none{padding:14px 0 6px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.none p{margin:0;color:var(--ink-2)}
+.none .act{flex:none;white-space:nowrap}
+.foryou{padding-bottom:20px}
+.cards{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:4px -24px 0;padding:2px 24px 10px;scroll-snap-type:x mandatory;scroll-padding-inline:24px}
+.cards::-webkit-scrollbar{display:none}
+.card{flex:none;width:min(64vw,240px);min-height:156px;padding:14px 16px;border-radius:20px;background:var(--paper-2);border:1px solid var(--line);
+  display:flex;flex-direction:column;gap:8px;text-align:left;scroll-snap-align:start;box-shadow:0 8px 18px -14px rgba(43,33,30,.4);transition:transform .2s var(--ease)}
+.card:active{transform:scale(.98)}
+.card-k{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--ink-2)}
+.card-k svg{width:16px;height:16px;color:var(--accent)}
+.card-k em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--accent)}
+.card b{font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card small{margin-top:auto;font-size:13px;color:var(--ink-3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card.loading small{opacity:.6}
+.card.add{background:none;border-style:dashed;box-shadow:none}
+.card.add b{color:var(--ink-2);font-weight:500}
 .chips{display:none}
 #dayCount{display:none!important}
-
+.day.plain{text-transform:none}
+/* Calendario del mes */
+.mhead{display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px}
+.mhead b{font-weight:600;font-size:16px}
+.mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.mgrid .wd{font-size:12px;font-weight:600;color:var(--ink-3);padding:4px 0}
+.mgrid button{height:44px;border-radius:14px;font-variant-numeric:tabular-nums;font-weight:500;position:relative}
+.mgrid button.today{color:var(--accent);font-weight:700}
+.mgrid button.has::after{content:"";position:absolute;left:50%;bottom:6px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--accent)}
+.mgrid button[aria-current=date]{background:var(--ink);color:var(--paper)}
+.mgrid button[aria-current=date].has::after{background:var(--paper)}
+button.item{width:100%;text-align:left;justify-content:space-between}
+button.item time{font-weight:500;color:var(--ink-3)}
+/* Su vida */
+.life-age{margin:0 0 10px;color:var(--ink-2);font-weight:500}
+#lifeGift{margin:0 0 14px;font-size:16px;line-height:1.5}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:calc(var(--p,0) * 100%);background:var(--accent);border-radius:4px;transition:width .6s var(--ease)}
+.traits{list-style:none;margin:0;padding:0}
+.traits li{display:flex;align-items:center;gap:12px;padding:8px 0}
+.traits span{width:84px;flex:none;font-weight:500}
+.traits i{flex:1;height:6px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 0/calc(var(--p) * 100%) 100% no-repeat,var(--line)}
+.entry p:last-child{margin:0 0 10px;line-height:1.5}
+.mem{list-style:none;margin:0 0 6px;padding:0}
+.mem li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.mem span{flex:1;font-size:15px}
+#memClear{padding-left:0}
 /* Controles */
 .dock,.typer{display:flex;align-items:center;gap:10px;padding:14px 20px 18px 24px}
 .convo{margin-right:auto;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--ink-2);min-height:44px}
@@ -153,10 +224,15 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
 </head>
 <body data-tod="day">
 <canvas id="sea" aria-hidden="true"></canvas>
+<div class="scroll" id="scroll">
+<div class="mini" id="mini" aria-hidden="true"><button id="miniBtn" tabindex="-1"><img src="/icons/sb2-192.png" alt=""><span id="miniSay">Sea Bunny</span></button></div>
 <header class="top">
   <span class="date" id="dateLine"></span>
   <span class="wx" id="moodLine"></span>
-  <div class="timers" id="timers"></div>
+  <div class="timers" id="timers"></div><span id="dayCount" hidden></span>
+  <button class="icon" id="lifeBtn" aria-label="Su vida: cómo crece Sea Bunny">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M12 13c0-4 2.5-6.5 7-6.5 0 4.2-2.6 6.5-7 6.5z"/><path d="M12 15.5c0-3-2-5-5.5-5 0 3.2 2 5 5.5 5z"/></svg>
+  </button>
   <button class="icon" id="settingsBtn" aria-label="Ajustes">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
   </button>
@@ -198,10 +274,17 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
 
 </main>
 
-<section class="today" aria-labelledby="todayH">
-  <div class="today-h"><h2 id="todayH">Hoy</h2><button id="dayBtn">Recordatorios<span id="dayCount" hidden></span></button></div>
-  <ul class="rows" id="cards"></ul>
+<section class="sec" id="agendaSec" aria-labelledby="agH">
+  <div class="sec-h"><h2 id="agH">Hoy</h2>
+    <button class="cal" id="dayBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendario</button></div>
+  <div class="week" id="week" role="tablist" aria-label="Elige un día"></div>
+  <ul class="tasks" id="tasks"></ul>
 </section>
+<section class="sec foryou" aria-labelledby="fyH">
+  <div class="sec-h"><h2 id="fyH">Para ti</h2></div>
+  <div class="cards" id="cards"></div>
+</section>
+</div>
 <div class="chips" id="chips"></div>
 
 <nav class="dock" id="dock" aria-label="Hablar con Sea Bunny">
@@ -235,7 +318,7 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
 </section>
 
 <section class="sheet" id="daySheet" role="dialog" aria-modal="true" aria-labelledby="dayTitle" aria-hidden="true">
-  <div class="sheet-head"><h2 id="dayTitle">Tu día</h2>
+  <div class="sheet-head"><h2 id="dayTitle">Calendario</h2>
     <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet-body" id="agenda"></div>
   <div class="sheet-foot notify"><p class="hint" id="notifyHint"></p><button class="primary" id="notifyBtn" hidden>Activar avisos</button></div>
@@ -246,6 +329,22 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
     <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet-body" id="cardBody"></div>
   <div class="sheet-foot card-foot"><button class="link" id="cardDelete">Quitar tarjeta</button><button class="primary" id="cardRefresh">Actualizar ahora</button></div>
+</section>
+
+<section class="sheet" id="lifeSheet" role="dialog" aria-modal="true" aria-labelledby="lifeStage" aria-hidden="true">
+  <div class="sheet-head"><h2 id="lifeStage">Su vida</h2>
+    <button class="ibtn" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body">
+    <p class="life-age" id="lifeAge"></p>
+    <p id="lifeGift"></p>
+    <div class="bar"><i id="lifeBar"></i></div>
+    <p class="hint" id="lifeNext"></p>
+    <p class="hint">Crece con cada charla, mimo, comida y cosa que tachas de tu lista. Su carácter cambia según cómo le trates.</p>
+    <p class="day plain">Su carácter</p>
+    <ul class="traits" id="lifeTraits"></ul>
+    <p class="day plain">Su diario</p>
+    <div id="lifeDiary"></div>
+  </div>
 </section>
 
 <section class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
@@ -260,13 +359,19 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
       <div class="seg" id="langSeg"><button data-l="es-ES">Español</button><button data-l="it-IT">Italiano</button></div>
       <p class="hint">Es para que el micrófono te entienda. Él te contesta en el idioma en que le hables.</p>
     </div>
+    <div class="field"><span>Lo que Sea Bunny sabe de ti</span>
+      <ul class="mem" id="memList"></ul>
+      <p class="hint" id="memEmpty">Todavía nada. Cuéntale cosas tuyas («mi novia se llama…», «no me gusta…») y se acordará.</p>
+      <p class="hint">Se guarda solo en este móvil y se lo pasa a la IA cuando habláis, para conocerte. Puedes borrar lo que quieras.</p>
+      <button class="link" id="memClear">Olvidar todo</button>
+    </div>
     <div class="field"><span>Probar</span>
       <button class="primary" id="testVoice">Que Sea Bunny me salude</button>
     </div>
   </div>
 </section>
 
-<script src="/app.js?v=20"></script>
+<script src="/app.js?v=21"></script>
 <script src="/install.js"></script>
 </body>
 </html>
