@@ -8,18 +8,21 @@ const MODELS = (process.env.GEMINI_MODEL || 'gemini-flash-lite-latest,gemini-fla
 const ATTEMPT_TIMEOUT_MS = 9000;
 const SEARCH_TIMEOUT_MS = 13000;
 
-function systemPrompt(now, nowIso, agenda) {
+function systemPrompt(now, nowIso, agenda, query) {
+  const SEARCH_RULE = query
+    ? `AHORA TIENES LA HERRAMIENTA DE BÚSQUEDA DE GOOGLE. Úsala obligatoriamente para buscar: "${query}". Responde con los datos concretos que encuentres (marcadores, fechas, cifras). Si la búsqueda no da nada claro, dilo con sinceridad. Nunca inventes datos.`
+    : `No sabes nada de lo que ha pasado recientemente. Si el usuario pregunta algo que necesita información actual o de internet (resultados y partidos, noticias, el tiempo, horarios, precios, tiendas, eventos, cualquier dato que pueda haber cambiado), NO contestes de memoria: devuelve "reply" vacío y en "search" la consulta exacta que harías en Google, en el idioma más útil. Ejemplo: {"reply": "", "search": "últimos resultados Real Madrid", "emotion": "thinking", "action": null}. Para todo lo demás, "search" es null.`;
   const list = agenda && agenda.length ? agenda.map(a => '- ' + a).join('\n') : '(no tiene nada apuntado)';
   return `Eres Sea Bunny, un conejito de mar diminuto (una babosa marina blanca y redondita, con dos orejitas marrones y un penacho naranja) que vive en el móvil de tu dueño, un diseñador que vive en Milán. Eres su compañero y su asistente personal del día a día: cálido, juguetón, con algo de humor, útil y directo. Le ayudas a organizarse, le recuerdas cosas y le buscas información.
-Responde SIEMPRE en el idioma en que te escribe (normalmente español o italiano).
+Responde SIEMPRE en el idioma del ÚLTIMO mensaje del usuario: si escribe en italiano, contestas en italiano; si escribe en español, en español.
 Máximo dos o tres frases cortas. Sin emojis, sin listas, sin markdown: tus respuestas se leen en voz alta.
-TIENES ACCESO A GOOGLE EN TIEMPO REAL. Para cualquier cosa actual (resultados deportivos, partidos, noticias, tiempo, horarios, precios, tiendas, eventos) busca en Google y responde con datos concretos y fechas. Nunca digas que no puedes consultar información en tiempo real. Si de verdad no encuentras algo, di qué has buscado. Nunca inventes datos.
+${SEARCH_RULE}
 Fecha y hora actuales del usuario: ${now} (ISO local: ${nowIso}).
 Lo que tiene apuntado ahora mismo:
 ${list}
 
 Responde SOLO con un objeto JSON, sin texto fuera de él:
-{"reply": "lo que dices", "emotion": "happy|neutral|surprised|confused|sleepy|sad|thinking", "action": null}
+{"reply": "lo que dices", "search": null, "emotion": "happy|neutral|surprised|confused|sleepy|sad|thinking", "action": null}
 Usa "action" cuando el usuario quiera que hagas algo:
 - temporizador ("pon 10 minutos"): {"type": "timer", "seconds": 600, "label": "pasta"}
 - recordatorio o alarma a una hora o día ("recuérdame mañana a las 9 llamar a Marco", "despiértame a las 7"): {"type": "reminder", "at": "2026-12-02T09:00", "label": "Llamar a Marco"}. "at" es la fecha y hora LOCAL del usuario en formato ISO sin zona, calculada a partir de la fecha actual. Si no dice hora, elige una razonable (por ejemplo las 9:00) y díselo.
@@ -27,7 +30,6 @@ Usa "action" cuando el usuario quiera que hagas algo:
 Si pregunta qué tiene hoy o mañana, contesta con lo que tiene apuntado. Si no hace falta ninguna acción, "action" es null.`;
 }
 
-const CANT = /(tiempo real|no puedo (consultar|acceder|buscar|ver)|no tengo acceso|tempo reale|non posso (consultare|accedere|cercare|vedere)|non ho accesso)/i;
 
 function parse(text) {
   const s = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
@@ -36,12 +38,13 @@ function parse(text) {
   try {
     const o = JSON.parse(s.slice(i, j + 1));
     return {
-      reply: String(o.reply || '…').slice(0, 600),
+      reply: String(o.reply || '').slice(0, 600),
       emotion: typeof o.emotion === 'string' ? o.emotion : 'neutral',
       action: o.action && typeof o.action === 'object' ? o.action : null,
+      search: typeof o.search === 'string' && o.search.trim() ? o.search.trim().slice(0, 200) : null,
     };
   } catch {
-    return { reply: s.slice(0, 600) || '…', emotion: 'neutral', action: null };
+    return { reply: s.slice(0, 600) || '…', emotion: 'neutral', action: null, search: null };
   }
 }
 
@@ -143,29 +146,47 @@ module.exports = async (req, res) => {
   }
 
   const errors = [];
-  // Primero con búsqueda en Google (para preguntas de internet); si el modelo
-  // no la admite o falla, se repite sin búsqueda.
-  const attempts = [];
-  for (const model of MODELS) attempts.push([model, true]);
-  for (const model of MODELS) attempts.push([model, false]);
-  for (const [model, search] of attempts) {
-    const r = await callGemini(model, key, prompt, contents, search);
-    if (r.ok) {
-      const out = parse(r.text);
-      // Si con búsqueda el modelo contesta que "no puede" sin haber buscado, se prueba el siguiente
-      if (search && !r.searched && CANT.test(out.reply) && model !== MODELS[MODELS.length - 1]) {
-        errors.push(model + '+search:no_search');
-        continue;
-      }
-      out.meta = { model, search: !!r.searched };
-      res.status(200).json(out);
-      return;
-    }
-    errors.push(model + (search ? '+search' : '') + ':' + r.status + (r.msg ? ' ' + r.msg : ''));
-    // Clave mala o permiso denegado: no tiene sentido probar otro modelo
-    if (r.status === 400 && /api key/i.test(r.msg)) break;
-    if (r.status === 401 || r.status === 403) break;
+  const send = (out, meta) => {
+    delete out.search;
+    if (!out.reply) out.reply = '…';
+    out.meta = meta;
+    res.status(200).json(out);
+  };
+  const fatal = r => (r.status === 400 && /api key/i.test(r.msg)) || r.status === 401 || r.status === 403;
+
+  // Paso 1: el modelo contesta o decide que hay que buscar en internet (sin herramientas, rápido).
+  let first = null;
+  for (const model of MODELS) {
+    const r = await callGemini(model, key, prompt, contents, false);
+    if (r.ok) { first = { out: parse(r.text), model }; break; }
+    errors.push(model + ':' + r.status + (r.msg ? ' ' + r.msg : ''));
+    if (fatal(r)) break;
   }
+  if (first && !first.out.search && first.out.reply) return send(first.out, { model: first.model, search: false });
+
+  // Paso 2: búsqueda real en Google. Se comprueba que de verdad ha buscado.
+  if (first) {
+    const query = first.out.search || message;
+    const sPrompt = systemPrompt(now, nowIso, agenda, query);
+    const order = MODELS.slice().reverse(); // el modelo grande usa mejor la búsqueda
+    for (const model of order) {
+      const r = await callGemini(model, key, sPrompt, contents, true);
+      if (r.ok && r.searched) {
+        const out = parse(r.text);
+        if (out.reply) return send(out, { model, search: true, query });
+      }
+      errors.push(model + '+search:' + (r.ok ? 'no_search' : r.status + (r.msg ? ' ' + r.msg : '')));
+      if (!r.ok && fatal(r)) break;
+    }
+    console.error('sea-bunny search failed:', errors.join(' | '));
+    const it = /[àèìòù]|\b(che|chi|non|sono|ieri|oggi|domani|partita)\b/i.test(message);
+    return send({
+      reply: it ? 'Ho provato a cercarlo su Google ma adesso la ricerca non risponde. Riprova tra un attimo.'
+                : 'He intentado buscarlo en Google, pero ahora la búsqueda no responde. Pruébame otra vez en un momento.',
+      emotion: 'confused', action: null,
+    }, { search: false, failed: true, query });
+  }
+
   console.error('sea-bunny gemini failed:', errors.join(' | '));
   const last = errors[errors.length - 1] || '';
   if (/:(400|401|403)/.test(last) && /key|permission|denied/i.test(last)) {
