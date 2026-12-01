@@ -1,6 +1,6 @@
 // Service worker mínimo: guarda la app para que abra rápido y se pueda instalar.
-const CACHE = 'seabunny-v12';
-const ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE = 'seabunny-v13';
+const ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icons/sb-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -49,7 +49,7 @@ self.addEventListener('push', e => {
       // Si tienes Sea Bunny delante, ya te lo dice él en voz alta
       if (list.some(c => c.visibilityState === 'visible')) return;
       return self.registration.showNotification(d.title || 'Sea Bunny', {
-        body: d.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+        body: d.body || '', icon: '/icons/sb-192.png', badge: '/icons/sb-192.png',
         vibrate: [200, 100, 200, 100, 300], tag: 'sb-' + (d.id || Date.now()), requireInteraction: true,
       });
     })

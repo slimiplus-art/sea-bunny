@@ -76,7 +76,7 @@
   const S = {
     earL: new Spring(-6, .12, .78), earR: new Spring(7, .12, .78), len: new Spring(1, .12, .7),
     tilt: new Spring(0, .06, .8), squash: new Spring(0, .2, .62), lean: new Spring(0, .1, .74),
-    x: new Spring(0, .05, .8), plume: new Spring(0, .08, .72),
+    x: new Spring(0, .05, .8), plume: new Spring(0, .08, .72), sink: new Spring(0, .08, .75),
     lookX: new Spring(0, .1, .7), lookY: new Spring(0, .1, .7), size: new Spring(1, .15, .7),
     blush: new Spring(.45, .08, .7), talk: new Spring(0, .35, .55),
   };
@@ -221,7 +221,7 @@
   }
 
   // ---------- Bucle del personaje ----------
-  const BASE = { earL: [193, 130], earR: [275, 134], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
+  const BASE = { earL: [195, 146], earR: [273, 150], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
 
   function frame(ms) {
     const t = ms / 1000;
@@ -289,11 +289,17 @@
 
     // orejas con inercia
     const wigL = Math.sin(t * 1.3) * 1.6 * m, wigR = Math.sin(t * 1.1 + 1.7) * 1.6 * m;
-    const aL = S.earL.step(c.ears[0] + vy * 3 - lean * .8 + wigL, f);
-    const aR = S.earR.step(c.ears[1] - vy * 3 - lean * .8 + wigR, f);
-    const len = S.len.step(c.len + talk * .03, f);
-    earL.setAttribute('transform', `translate(${BASE.earL[0]} ${BASE.earL[1]}) rotate(${aL.toFixed(2)}) scale(1 ${len.toFixed(3)})`);
-    earR.setAttribute('transform', `translate(${BASE.earR[0]} ${BASE.earR[1]}) rotate(${aR.toFixed(2)}) scale(1 ${len.toFixed(3)})`);
+    // Las orejas nunca giran tanto como para que se vea su raíz: cuando está
+    // cansado o dormido se "hunden" en la cabeza y se encogen en vez de caerse de lado.
+    const EAR_MAX = 13;
+    const clampA = v => Math.max(-EAR_MAX, Math.min(EAR_MAX, v));
+    const droop = Math.max(0, (Math.abs(c.ears[0]) + Math.abs(c.ears[1])) / 2 - 10);
+    const sink = S.sink.step(droop * .55, f);
+    const aL = S.earL.step(clampA(c.ears[0] * .55 + vy * 3 - lean * .8 + wigL), f);
+    const aR = S.earR.step(clampA(c.ears[1] * .55 - vy * 3 - lean * .8 + wigR), f);
+    const len = S.len.step(c.len - droop * .004 + talk * .03, f);
+    earL.setAttribute('transform', `translate(${BASE.earL[0]} ${(BASE.earL[1] + sink).toFixed(2)}) rotate(${aL.toFixed(2)}) scale(1 ${len.toFixed(3)})`);
+    earR.setAttribute('transform', `translate(${BASE.earR[0]} ${(BASE.earR[1] + sink).toFixed(2)}) rotate(${aR.toFixed(2)}) scale(1 ${len.toFixed(3)})`);
 
     // penacho
     const boost = t < plumeBoostUntil ? 2.2 : 1;
@@ -351,7 +357,7 @@
     nextIdle = t + 2.5 + Math.random() * 4.5;
     const r = Math.random();
     if (r < .2) glance = { x: Math.random() * 1.6 - .8, y: Math.random() * 1 - .5, until: t + 1.2 + Math.random() };
-    else if (r < .32) (Math.random() < .5 ? S.earL : S.earR).v += (Math.random() < .5 ? -1 : 1) * 4;
+    else if (r < .32) (Math.random() < .5 ? S.earL : S.earR).v += (Math.random() < .5 ? -1 : 1) * 2.5;
     else if (r < .42) plumeBoostUntil = t + 1.3;
     else if (r < .5) { hopStart = t; sea.burst(3); }
     else if (r < .58) { faceOverride = { eyes: 'sleep', mouth: 'shout', until: t + 1.3 }; act = { name: 'stretch', t0: t, dur: 1.3 }; }
@@ -711,7 +717,7 @@
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
       const reg = await navigator.serviceWorker.getRegistration();
-      const opts = { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', vibrate: [200, 100, 200], tag: 'sb-' + Date.now(), requireInteraction: true };
+      const opts = { body, icon: '/icons/sb-192.png', badge: '/icons/sb-192.png', vibrate: [200, 100, 200], tag: 'sb-' + Date.now(), requireInteraction: true };
       if (reg) reg.showNotification(title, opts); else new Notification(title, opts);
     } catch {}
   }
@@ -966,7 +972,7 @@
     if (taps.length === 5) { tempMood('confused', 1600); chirp(3, 1.3); return; }
     if (hunger()) return feed();
     if (y < 150 && x > 150 && x < 310) {
-      (x < 229 ? S.earL : S.earR).v += (x < 229 ? -9 : 9);
+      (x < 234 ? S.earL : S.earR).v += (x < 234 ? -6 : 6);
       faceOverride = { eyes: 'squeeze', mouth: 'laugh', until: now / 1000 + .6 };
       chirp(2, 1.6);
     } else if (x < 150 && y < 200) {
