@@ -12,7 +12,7 @@
   const talkBtn = $('talk'), talkLabel = $('talkLabel'), moodLine = $('moodLine');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const NS = 'http://www.w3.org/2000/svg';
-  const DIMS = {"a-beanie":[242,220],"a-bib":[202,184],"a-book":[268,224],"a-cake":[194,186],"a-chef":[210,196],"a-cocoa":[188,210],"a-dumbbell":[268,150],"a-earmuffs":[284,222],"a-headphones":[256,240],"a-icecream":[170,238],"a-nightcap":[278,206],"a-partyhat":[156,230],"a-raincoat":[282,274],"a-scarf":[260,236],"a-sunglasses":[222,112],"a-sunhat":[252,166],"a-umbrella":[270,256],"e-big-l":[102,100],"e-big-r":[102,100],"e-dizzy-l":[98,98],"e-dizzy-r":[92,98],"e-half-l":[78,68],"e-half-r":[76,66],"e-happy-l":[106,62],"e-happy-r":[104,62],"e-heart-l":[94,90],"e-heart-r":[90,90],"e-look-l":[104,90],"e-look-r":[102,92],"e-open-l":[104,106],"e-open-r":[102,104],"e-side-l":[102,96],"e-side-r":[106,100],"e-sleep-l":[110,64],"e-sleep-r":[112,62],"e-star-l":[78,82],"e-star-r":[88,88],"e-tear":[106,112],"e-wink":[72,78],"e-worry-l":[78,90],"e-worry-r":[76,90],"m-blep":[96,78],"m-cat":[108,42],"m-dash":[80,32],"m-frown":[112,56],"m-grin":[122,76],"m-kiss":[54,100],"m-laugh":[134,108],"m-o":[66,62],"m-shout":[136,130],"m-smile":[126,60],"m-talk":[140,130],"m-wavy":[140,50],"m-wobble":[136,46],"x-anger":[138,134],"x-blush":[90,80],"x-blush2":[176,116],"x-bubble":[66,64],"x-excl":[70,138],"x-heart-s":[88,76],"x-heart":[140,112],"x-note":[92,118],"x-question":[100,142],"x-sparkle":[72,80],"x-sparkles":[160,108],"x-star":[92,90],"x-sweat":[72,100],"x-tear":[82,112],"x-zzz":[190,154]};
+  const DIMS = {"body":[1009.0,794.0],"body-squash":[574.0,413.0],"body-stretch":[510.0,550.0],"ear":[380.0,681.0],"plume":[645.0,526.0],"e-open-l":[122.0,128.0],"e-open-r":[122.0,124.0],"e-side-l":[117.0,112.0],"e-side-r":[122.0,114.0],"e-look-l":[123.0,117.0],"e-look-r":[125.0,120.0],"e-big-l":[129.0,130.0],"e-big-r":[126.0,127.0],"e-star-l":[126.0,117.0],"e-star-r":[117.0,121.0],"e-heart-l":[122.0,124.0],"e-heart-r":[119.0,118.0],"e-sleep-l":[117.0,79.0],"e-sleep-r":[113.0,75.0],"e-tear-l":[123.0,111.9],"e-tear-r":[125.7,112.9],"e-squeeze-l":[108.2,108.2],"e-squeeze-r":[101.8,108.2],"e-dizzy-l":[121.4,111.9],"e-dizzy-r":[120.3,110.3],"e-half-l":[126.7,86.4],"e-half-r":[120.3,83.2],"e-worry-l":[117.2,129.4],"e-worry-r":[111.9,129.4],"e-happy-l":[121.9,72.6],"e-happy-r":[123.0,69.5],"e-angry-l":[115.6,89.1],"e-angry-r":[109.2,86.9],"e-sly-l":[122.5,86.4],"e-sly-r":[121.9,86.4],"m-dash":[147.0,55.0],"m-smile":[180.0,99.0],"m-laugh":[244.0,165.0],"m-cat":[179.0,81.0],"m-o":[115.0,109.0],"m-shout":[200.0,226.0],"m-blep":[248.0,188.0],"m-wobble":[217.0,85.0],"m-frown":[219.0,114.0],"m-grin":[246.0,132.0],"m-kiss":[133.0,201.0],"m-wavy":[229.0,92.0],"m-talk":[252.0,149.0],"m-laugh2":[296.0,160.0],"m-sly":[248.0,132.0],"x-blush":[154.0,129.0],"x-blush2":[156.0,133.0],"x-tear":[161.0,238.0],"x-sweat":[110.0,166.0],"x-anger":[270.0,244.0],"x-hearts":[227.0,246.0],"x-heart-s":[149.0,140.0],"x-heart":[268.0,225.0],"x-sparkles":[241.0,255.0],"x-zzz":[280.0,224.0],"x-question":[178.0,252.0],"x-excl":[97.0,246.0],"x-note":[193.0,231.0],"x-bubble":[172.0,210.0],"x-star":[129.0,128.0],"a-beanie":[387.0,363.0],"a-scarf":[316.0,347.0],"a-earmuffs":[384.0,290.0],"a-sunglasses":[412.0,162.0],"a-sunhat":[441.0,254.0],"a-raincoat":[363.0,377.0],"a-umbrella":[410.0,369.0],"a-nightcap":[387.0,313.0],"a-headphones":[383.0,329.0],"a-partyhat":[317.0,404.0],"a-chef":[404.0,331.0],"a-bib":[323.0,386.0],"a-cocoa":[381.0,429.0],"a-icecream":[220.0,372.0],"a-book":[346.0,345.0],"a-dumbbell":[440.0,244.0],"a-cake":[338.0,299.0]};
 
   // ---------- Almacenamiento ----------
   const store = {
@@ -62,8 +62,8 @@
     sleeping:     { label: 'durmiendo',   eyes: 'sleep',   mouth: 'dash',   ears: [-26, 28], len: .94,  blush: .35, hop: 0,  fx: 'zzz',      breath: [1.8, 4.8], plume: [2, .7], squash: .04 },
     low_battery:  { label: 'cansado',     eyes: 'half',    mouth: 'frown',  ears: [-34, 36], len: .92,  blush: .2,  hop: 0,  fx: 'sweat',    breath: [1.4, 4.4], plume: [2, .8], squash: .03 },
     confused:     { label: 'mareado',     eyes: 'dizzy',   mouth: 'wavy',   ears: [-22, 4],  len: 1,    blush: .35, hop: 0,  fx: 'question', breath: [1, 3],     plume: [5, 2], tilt: 6 },
-    sad:          { label: 'triste',      eyes: 'worry',   mouth: 'frown',  ears: [-30, 32], len: .94,  blush: .3,  hop: 0,  fx: 'tear',     breath: [1.2, 4],   plume: [2, .8], squash: .02 },
-    grumpy:       { label: 'enfurruñado', eyes: 'squeeze', mouth: 'wobble', ears: [6, -6],   len: 1.1,  blush: .7,  hop: 0,  fx: 'anger',    breath: [1, 1.6],   plume: [10, 6] },
+    sad:          { label: 'triste',      eyes: 'tear',    mouth: 'frown',  ears: [-30, 32], len: .94,  blush: .3,  hop: 0,  fx: null,       breath: [1.2, 4],   plume: [2, .8], squash: .02 },
+    grumpy:       { label: 'enfurruñado', eyes: 'angry',   mouth: 'wobble', ears: [6, -6],   len: 1.1,  blush: .7,  hop: 0,  fx: 'anger',    breath: [1, 1.6],   plume: [10, 6] },
     hungry:       { label: 'con hambre',  eyes: 'big',     mouth: 'blep',   ears: [-8, 10],  len: 1.04, blush: .55, hop: .3, fx: null,       breath: [1, 2.6],   plume: [6, 2.4] },
     cold:         { label: 'con frío',    eyes: 'worry',    mouth: 'wobble', ears: [-16, 18], len: .97,  blush: .7,  hop: 0,  fx: null,       breath: [1, 2],     plume: [3, 1], shiver: 1.4 },
     bored:        { label: 'aburrido',    eyes: 'half',    mouth: 'dash',   ears: [-20, 22], len: .97,  blush: .35, hop: 0,  fx: null,       breath: [1.3, 4.2], plume: [2, .8] },
@@ -92,13 +92,13 @@
   let leanTarget = 0, petting = false;
 
   // ---------- Cara: ojos y boca son imágenes que se cambian ----------
-  const EYE_SCALE = .385, MOUTH_SCALE = .16;
+  const EYE_SCALE = 40 / DIMS['e-open-l'][0], MOUTH_SCALE = 22 / DIMS['m-smile'][0];
   const EYES = {
     open: ['e-open-l', 'e-open-r'], side: ['e-side-l', 'e-side-r'], happy: ['e-happy-l', 'e-happy-r'],
     sleep: ['e-sleep-l', 'e-sleep-r'], look: ['e-look-l', 'e-look-r'], big: ['e-big-l', 'e-big-r'],
     star: ['e-star-l', 'e-star-r'], heart: ['e-heart-l', 'e-heart-r'], dizzy: ['e-dizzy-l', 'e-dizzy-r'],
     half: ['e-half-l', 'e-half-r'], worry: ['e-worry-l', 'e-worry-r'],
-    squeeze: ['e-wink', 'e-wink'], tear: ['e-tear', 'e-open-r'],
+    squeeze: ['e-squeeze-l', 'e-squeeze-r'], tear: ['e-tear-l', 'e-tear-r'], angry: ['e-angry-l', 'e-angry-r'], sly: ['e-sly-l', 'e-sly-r'],
   };
   const NO_BLINK = new Set(['happy', 'sleep', 'squeeze', 'dizzy', 'heart', 'star']);
   function mkImage(parent, cls) { const i = document.createElementNS(NS, 'image'); if (cls) i.setAttribute('class', cls); parent.appendChild(i); return i; }
@@ -119,8 +119,7 @@
       curEyes = eyes;
       const pair = EYES[eyes] || EYES.open;
       setPart(eyeImgL, pair[0], EYE_SCALE, false);
-      // los ojos "><" usan la misma pieza girada
-      setPart(eyeImgR, pair[1], EYE_SCALE, eyes === 'squeeze');
+      setPart(eyeImgR, pair[1], EYE_SCALE, false);
     }
     if (mouthName !== curMouth) { curMouth = mouthName; setPart(mouthImg, 'm-' + mouthName, MOUTH_SCALE, false); }
   }
@@ -360,7 +359,7 @@
     else if (r < .74) act = { name: 'shuffle', t0: t, dur: 2.2, dir: Math.random() < .5 ? -1 : 1 };
     else if (r < .8) faceOverride = { mouth: 'blep', until: t + 1.1 };
     else if (r < .85) { faceOverride = { eyes: 'squeeze', mouth: 'shout', until: t + .5 }; act = { name: 'sneeze', t0: t, dur: .9 }; setTimeout(() => sea.burst(6), 500); }
-    else if (r < .9) faceOverride = { eyes: 'side', until: t + 1.6 };
+    else if (r < .9) faceOverride = Math.random() < .5 ? { eyes: 'side', until: t + 1.6 } : { eyes: 'sly', mouth: 'sly', until: t + 1.6 };
     else if (r < .95) faceOverride = { mouth: 'cat', until: t + 2 };
     else glance = { x: 0, y: -1, until: t + 1.4 };
   }
@@ -1045,12 +1044,13 @@
   }
 
   // Dónde va cada accesorio (en unidades del dibujo) y en qué capa
+  // [capa, x, y, ancho, giro, tapa las orejas]
   const ACC = {
-    beanie: ['accHead', 229, 116, 140, 0], nightcap: ['accHead', 246, 110, 150, 8], sunhat: ['accHead', 226, 112, 176, -4],
-    partyhat: ['accHead', 222, 82, 58, -6], chef: ['accHead', 229, 98, 118, 0], headphones: ['accHead', 229, 132, 142, 0],
-    earmuffs: ['accHead', 229, 128, 132, 0], sunglasses: ['accFace', 234, 224, 150, 0], scarf: ['accNeck', 228, 326, 172, 0],
-    bib: ['accNeck', 233, 290, 100, 0], umbrella: ['accBack', 334, 150, 170, 14], cocoa: ['accHand', 320, 300, 72, 0],
-    icecream: ['accHand', 320, 282, 52, 8], book: ['accHand', 318, 300, 90, -6], dumbbell: ['accHand', 320, 312, 96, 0], cake: ['accHand', 318, 304, 84, 0],
+    beanie: ['accHead', 231, 112, 196, -2, true], nightcap: ['accHead', 246, 104, 214, 6, true], sunhat: ['accHead', 229, 118, 236, -3, true],
+    partyhat: ['accHead', 229, 70, 78, -4, false], chef: ['accHead', 231, 92, 170, 0, true], headphones: ['accNeck', 236, 318, 196, 0, false],
+    earmuffs: ['accHead', 232, 104, 230, 0, true], sunglasses: ['accFace', 234, 226, 156, 0, false], scarf: ['accNeck', 236, 344, 190, 0, false],
+    bib: ['accNeck', 233, 300, 104, 0, false], umbrella: ['accBack', 336, 150, 190, 14, false], cocoa: ['accHand', 326, 300, 84, 0, false],
+    icecream: ['accHand', 326, 278, 56, 8, false], book: ['accHand', 324, 300, 92, -6, false], dumbbell: ['accHand', 320, 316, 110, 0, false], cake: ['accHand', 324, 304, 92, 0, false],
   };
   let outfit = {};
   function computeOutfit(d = new Date()) {
@@ -1073,14 +1073,21 @@
     }
     return o;
   }
-  function dressUp() {
-    const o = computeOutfit();
+  function wear(list) {
     for (const slot of ['accHead', 'accFace', 'accNeck', 'accBack', 'accHand']) $(slot).textContent = '';
-    for (const k of Object.values(o)) {
+    let hide = false;
+    for (const k of list) {
       const a = ACC[k]; if (!a) continue;
       const g = img('a-' + k, a[3], $(a[0]));
       g.setAttribute('transform', `translate(${a[1]} ${a[2]}) rotate(${a[4]})`);
+      if (a[5]) hide = true;
     }
+    // el gorro trae sus propias orejitas: las de verdad se esconden debajo
+    earL.style.display = earR.style.display = hide ? 'none' : '';
+  }
+  function dressUp() {
+    const o = computeOutfit();
+    wear(Object.values(o));
     outfit = o;
   }
   function paintMoodLine() {
@@ -1283,6 +1290,6 @@
 
   // Para pruebas
   window.seaBunny = { mood: setMood, say: t => { showBubble(t); }, caption: setCaption, tod: v => { document.body.dataset.tod = v; sea.recolor(); }, sheet: openSheet, typer: openTyper,
-    wear: o => { for (const slot of ['accHead', 'accFace', 'accNeck', 'accBack', 'accHand']) $(slot).textContent = ''; for (const k of o) { const a = ACC[k]; const g = img('a-' + k, a[3], $(a[0])); g.setAttribute('transform', `translate(${a[1]} ${a[2]}) rotate(${a[4]})`); } },
+    wear,
     face: (e, m) => { faceOverride = { eyes: e, mouth: m, until: 1e9 }; }, heart: () => spawnHeart(240, 160, true) };
 })();

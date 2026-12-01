@@ -75,7 +75,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-8px;width:18px;height:18px;background:var(--bubble);border-radius:0 0 5px 0;transform:translateX(-50%) rotate(45deg)}
 .bubble.hide{opacity:0;transform:scale(.85) translateY(10px)}
 .bubble.think{font-size:24px;letter-spacing:4px;padding:6px 18px 10px}
-#bunny{width:min(100%,420px);height:auto;aspect-ratio:400/360;max-height:50dvh;overflow:visible;flex:none;cursor:grab;touch-action:none}
+#bunny{width:min(100%,440px);height:auto;aspect-ratio:360/338;max-height:54dvh;overflow:visible;flex:none;cursor:grab;touch-action:none}
 #bunny:active{cursor:grabbing}
 #bunny image{pointer-events:none}
 .caption{min-height:44px;margin:0;padding:10px 18px 0;text-align:center;font-size:15px;font-weight:700;color:var(--ink-soft);
@@ -162,27 +162,28 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   <div class="tank" id="tank">
     <canvas id="sea" aria-hidden="true"></canvas>
     <div class="bubble-slot"><div class="bubble hide" id="bubble" aria-live="polite"></div></div>
-    <svg id="bunny" viewBox="0 0 400 360" role="img" aria-label="Sea Bunny. Acarícialo con el dedo o tócalo.">
+    <svg id="bunny" viewBox="20 22 360 338" role="img" aria-label="Sea Bunny. Acarícialo con el dedo o tócalo.">
       <defs>
         <radialGradient id="gPeb" cx="0.5" cy="0.2" r="0.85"><stop offset="0" style="stop-color:var(--pebble-hi)"/><stop offset="1" style="stop-color:var(--pebble)"/></radialGradient>
         <linearGradient id="gBell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE08A"/><stop offset="1" stop-color="#E0A21F"/></linearGradient>
         <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+        <filter id="sit" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#6B3F1D" flood-opacity=".28"/></filter>
       </defs>
       <ellipse id="rock" cx="200" cy="346" rx="176" ry="26" fill="url(#gPeb)"/>
       <g id="ripples" fill="none" stroke="#FFFFFF" stroke-width="2.5"></g>
       <ellipse id="shadow" cx="200" cy="337" rx="124" ry="10" fill="#2A1E1C" opacity=".22" filter="url(#soft)"/>
       <g id="rig">
         <g id="accBack"></g>
-        <g id="plume"><image href="/parts/plume.webp" x="-75" y="-92" width="150" height="96"/></g>
-        <g id="earL"><image href="/parts/ear.webp" x="-33" y="-130" width="66" height="130"/></g>
-        <g id="earR"><g transform="scale(-1 1)"><image href="/parts/ear.webp" x="-33" y="-130" width="66" height="130"/></g></g>
-        <image id="body" href="/parts/body.webp" x="55" y="100" width="290" height="235"/>
+        <g id="plume"><image href="/parts/plume.webp" x="-74" y="-116" width="148" height="121"/></g>
+        <g id="earL"><image href="/parts/ear.webp" x="-35" y="-125" width="70" height="125"/></g>
+        <g id="earR"><g transform="scale(-1 1)"><image href="/parts/ear.webp" x="-35" y="-125" width="70" height="125"/></g></g>
+        <image id="body" href="/parts/body.webp" x="55" y="107" width="290" height="228"/>
         <g id="face">
-          <image id="blushL" href="/parts/x-blush.webp" x="146" y="238" width="32" height="17"/>
-          <image id="blushR" href="/parts/x-blush.webp" x="292" y="236" width="32" height="17"/>
+          <image id="blushL" href="/parts/x-blush.webp" x="144" y="234" width="34" height="28"/>
+          <image id="blushR" href="/parts/x-blush.webp" x="290" y="232" width="34" height="28"/>
           <g id="eyeL"></g><g id="eyeR"></g><g id="mouth"></g>
         </g>
-        <g id="accNeck"></g><g id="accFace"></g><g id="accHead"></g><g id="accHand"></g>
+        <g id="accNeck" filter="url(#sit)"></g><g id="accFace" filter="url(#sit)"></g><g id="accHead" filter="url(#sit)"></g><g id="accHand" filter="url(#sit)"></g>
       </g>
       <g id="fx"></g>
       <g id="hearts"></g>
@@ -255,7 +256,7 @@ body.sheeted .bubble-slot,body.sheeted .caption,body.sheeted .chips{opacity:0}
   </div>
 </section>
 
-<script src="/app.js?v=7"></script>
+<script src="/app.js?v=8"></script>
 <script src="/install.js"></script>
 </body>
 </html>
