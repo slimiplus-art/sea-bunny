@@ -1,5 +1,5 @@
 // Service worker mínimo: guarda la app para que abra rápido y se pueda instalar.
-const CACHE = 'seabunny-v5';
+const CACHE = 'seabunny-v6';
 const ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -36,6 +36,22 @@ self.addEventListener('notificationclick', e => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
       for (const c of list) if ('focus' in c) return c.focus();
       return self.clients.openWindow('/');
+    })
+  );
+});
+
+// Aviso que llega del servidor a la hora programada (aunque la app esté cerrada)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      // Si tienes Sea Bunny delante, ya te lo dice él en voz alta
+      if (list.some(c => c.visibilityState === 'visible')) return;
+      return self.registration.showNotification(d.title || 'Sea Bunny', {
+        body: d.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+        vibrate: [200, 100, 200, 100, 300], tag: 'sb-' + (d.id || Date.now()), requireInteraction: true,
+      });
     })
   );
 });

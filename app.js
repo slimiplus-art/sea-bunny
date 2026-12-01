@@ -590,7 +590,7 @@
       const name = document.createElement('span'); name.textContent = t.label;
       const left = document.createElement('b'); left.dataset.id = t.id; left.textContent = fmt(t.at - Date.now());
       const x = document.createElement('button'); x.type = 'button'; x.innerHTML = X_ICON; x.setAttribute('aria-label', 'Quitar ' + t.label);
-      x.onclick = () => { items = items.filter(o => o.id !== t.id); saveItems(); };
+      x.onclick = () => removeItem(t.id);
       row.append(name, left, x); box.append(row);
     }
     const n = pending().length;
@@ -616,7 +616,7 @@
       const tm = document.createElement('time'); tm.textContent = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
       const name = document.createElement('span'); name.textContent = (t.kind === 'timer' ? 'Temporizador · ' : '') + t.label;
       const x = document.createElement('button'); x.type = 'button'; x.className = 'ibtn small'; x.innerHTML = X_ICON; x.setAttribute('aria-label', 'Borrar ' + t.label);
-      x.onclick = () => { items = items.filter(o => o.id !== t.id); saveItems(); };
+      x.onclick = () => removeItem(t.id);
       row.append(tm, name, x); box.append(row);
     }
     paintNotify();
@@ -629,7 +629,7 @@
     const ok = 'Notification' in window;
     const perm = ok ? Notification.permission : 'unsupported';
     b.hidden = perm === 'granted' || perm === 'unsupported';
-    hint.textContent = perm === 'granted' ? 'Los avisos están activados.'
+    hint.textContent = perm === 'granted' ? (pushInfo && pushInfo.ready ? 'Los avisos están activados, también con la app cerrada.' : 'Los avisos están activados mientras la app sigue abierta.')
       : perm === 'denied' ? 'Los avisos están bloqueados. Actívalos en los ajustes del navegador para esta web.'
       : perm === 'unsupported' ? 'Este navegador no permite avisos.'
       : 'Activa los avisos para que Sea Bunny te llame aunque estés en otra app.';
@@ -638,6 +638,7 @@
     if (!('Notification' in window) || Notification.permission !== 'default') return paintNotify();
     try { await Notification.requestPermission(); } catch {}
     paintNotify();
+    if (Notification.permission === 'granted') pending().filter(t => !t.msg).forEach(schedulePush);
   }
   async function notify(title, body) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -646,6 +647,39 @@
       const opts = { body, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', vibrate: [200, 100, 200], tag: 'sb-' + Date.now(), requireInteraction: true };
       if (reg) reg.showNotification(title, opts); else new Notification(title, opts);
     } catch {}
+  }
+
+  // ---------- Avisos con la app cerrada (Web Push + QStash) ----------
+  let pushInfo = null;
+  const pushInfoP = fetch('/api/remind').then(r => r.json()).then(j => (pushInfo = j)).catch(() => null);
+  function b64ToBytes(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, c => c.charCodeAt(0));
+  }
+  async function getSub() {
+    await pushInfoP;
+    if (!pushInfo || !pushInfo.ready || !('PushManager' in window) || Notification.permission !== 'granted') return null;
+    const reg = await navigator.serviceWorker.ready;
+    return (await reg.pushManager.getSubscription())
+      || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushInfo.publicKey) });
+  }
+  async function schedulePush(item) {
+    try {
+      if (item.msg || item.at < Date.now() + 15e3) return;
+      const sub = await getSub();
+      if (!sub) return;
+      const r = await fetch('/api/remind', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON(), at: item.at, label: item.label, kind: item.kind, id: item.id }) });
+      const j = await r.json();
+      if (j.messageId) { const it = items.find(o => o.id === item.id); if (it) { it.msg = j.messageId; store.set('sb_items', items); } }
+    } catch {}
+  }
+  function removeItem(id) {
+    const it = items.find(o => o.id === id);
+    items = items.filter(o => o.id !== id);
+    saveItems();
+    if (it && it.msg) fetch('/api/remind', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messageId: it.msg }) }).catch(() => {});
   }
 
   function doAction(a) {
@@ -663,13 +697,14 @@
     } else if (a.type === 'cancel' && a.label) {
       const q = String(a.label).toLowerCase();
       const hit = pending().find(t => t.label.toLowerCase().includes(q) || q.includes(t.label.toLowerCase()));
-      if (hit) { items = items.filter(o => o.id !== hit.id); saveItems(); return true; }
+      if (hit) { removeItem(hit.id); return true; }
       return false;
     }
     if (!at) return false;
-    items.push({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), at, label: String(a.label || 'Sea Bunny').slice(0, 80), kind });
+    const item = { id: String(Date.now()) + Math.random().toString(36).slice(2, 6), at, label: String(a.label || 'Sea Bunny').slice(0, 80), kind };
+    items.push(item);
     saveItems();
-    if (kind === 'reminder') askNotify();
+    (kind === 'reminder' ? askNotify() : Promise.resolve()).then(() => schedulePush(item));
     return true;
   }
   setInterval(() => {
@@ -681,7 +716,7 @@
       const line = (due.some(t => t.kind === 'timer') ? '¡Tiempo! ' : '¡Te recuerdo! ') + due.map(t => t.label).join(', ') + '.';
       addHistory('model', line);
       try { navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 300]); } catch {}
-      if (document.hidden) notify('Sea Bunny', line);
+      if (document.hidden && !due.some(t => t.msg)) notify('Sea Bunny', line);
       setMood('reminder'); sea.burst(8);
       chirp(6, 1.2);
       setTimeout(() => speak(line, 'reminder'), 500);

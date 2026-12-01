@@ -1,7 +1,13 @@
 {
   "name": "sea-bunny",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Sea Bunny: tu amiguito con IA",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
