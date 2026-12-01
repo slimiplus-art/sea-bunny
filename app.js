@@ -221,7 +221,7 @@
   }
 
   // ---------- Bucle del personaje ----------
-  const BASE = { earL: [200, 142], earR: [270, 145], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
+  const BASE = { earL: [203, 136], earR: [265, 139], plume: [112, 150], eyeL: [184, 223], eyeR: [284, 222], mouth: [233, 247] };
 
   function frame(ms) {
     const t = ms / 1000;
@@ -717,7 +717,7 @@
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
       const reg = await navigator.serviceWorker.getRegistration();
-      const opts = { body, icon: '/icons/sb-192.png', badge: '/icons/sb-192.png', vibrate: [200, 100, 200], tag: 'sb-' + Date.now(), requireInteraction: true };
+      const opts = { body, icon: '/icons/sb2-192.png', badge: '/icons/sb2-192.png', vibrate: [200, 100, 200], tag: 'sb-' + Date.now(), requireInteraction: true };
       if (reg) reg.showNotification(title, opts); else new Notification(title, opts);
     } catch {}
   }
@@ -773,6 +773,9 @@
       if (hit) { removeItem(hit.id); return true; }
       return false;
     }
+    if (a.type === 'place' && a.what) { findPlaces(a); return true; }
+    if (a.type === 'message' && a.text) { openMessage(a); return true; }
+    if (a.type === 'calendar' && a.title && a.start) { openCalendar(a); return true; }
     if (a.type === 'routine' && (a.query || a.title)) { addRoutine(String(a.title || a.query), String(a.query || a.title)); return true; }
     if (a.type === 'save' && (a.text || a.title)) { addNote(String(a.title || 'Guardado'), String(a.text || a.title)); return true; }
     if (!at) return false;
@@ -1234,7 +1237,7 @@
     return c.data.headline || c.data.items[0].title;
   }
   // "Hoy": una lista, no tarjetas. Primero lo que caduca hoy, luego rutinas y guardados.
-  const KIND_META = { news: 'Noticias', topic: 'Rutina', note: 'Guardado' };
+  const KIND_META = { news: 'Noticias', topic: 'Rutina', note: 'Guardado', places: 'Reserva' };
   function renderCards() {
     const box = $('cards');
     if (!box) return;
@@ -1267,7 +1270,7 @@
     }
   }
   async function refreshCard(c, force) {
-    if (c.kind === 'note' || c.loading) return;
+    if (c.kind === 'note' || c.kind === 'places' || c.loading) return;
     c.loading = true; renderCards(); if (openCardId === c.id) renderCardDetail();
     try {
       const r = await fetch('/api/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1282,7 +1285,7 @@
   async function refreshDue() {
     const d = new Date(); const six = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 6).getTime();
     if (Date.now() < six) return;
-    for (const c of cards) if (c.kind !== 'note' && (c.at || 0) < six) await refreshCard(c);
+    for (const c of cards) if ((c.kind === 'news' || c.kind === 'topic') && (c.at || 0) < six) await refreshCard(c);
   }
   function addRoutine(title, query) {
     const c = { id: 'r' + Date.now().toString(36), kind: 'topic', title: title.slice(0, 40), query: query.slice(0, 120), data: null, at: 0, seen: false };
@@ -1306,6 +1309,8 @@
     body.textContent = '';
     if (!c) return;
     $('cardTitle').textContent = c.title;
+    $('cardDelete').hidden = false;
+    if (c.kind === 'places') { $('cardRefresh').hidden = true; renderPlaces(c, body); return; }
     $('cardRefresh').hidden = c.kind === 'note';
     $('cardRefresh').disabled = !!c.loading;
     $('cardRefresh').textContent = c.loading ? 'Preparando…' : 'Actualizar ahora';
@@ -1337,12 +1342,113 @@
     openCardId = id; c.seen = true; saveCards(); renderCards();
     renderCardDetail();
     openSheet('cardSheet');
-    if (c.kind !== 'note' && !c.data && !c.loading) refreshCard(c, true);
+    if (c.kind !== 'note' && c.kind !== 'places' && !c.data && !c.loading) refreshCard(c, true);
   }
   $('cardRefresh').addEventListener('click', () => { const c = cards.find(x => x.id === openCardId); if (c) refreshCard(c, true); });
   $('cardDelete').addEventListener('click', () => {
     cards = cards.filter(x => x.id !== openCardId); openCardId = null; saveCards(); renderCards(); closeSheet();
   });
+
+  // ---------- Agente: busca, prepara y tú confirmas con un toque ----------
+  const enc = encodeURIComponent;
+  const mapsSearch = p => 'https://www.google.com/maps/search/?api=1&query=' + enc(p.name + (p.address ? ', ' + p.address : '') + ', Milano');
+  const mapsDir = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon;
+  const digits = t => String(t || '').replace(/[^\d+]/g, '').replace(/^\+/, '');
+  function dayWords(date) {
+    if (!date) return { es: '', it: '' };
+    const d = new Date(date + 'T12:00'), t = new Date(); t.setHours(12, 0, 0, 0);
+    const diff = Math.round((d - t) / 864e5);
+    if (diff === 0) return { es: 'hoy', it: 'stasera' };
+    if (diff === 1) return { es: 'mañana', it: 'domani' };
+    return { es: 'el ' + d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' }), it: d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric' }) };
+  }
+  function bookingText(a) {
+    const d = dayWords(a.date);
+    const n = Number(a.people) || 2;
+    return 'Buongiorno! Vorrei prenotare un tavolo per ' + n + (n === 1 ? ' persona' : ' persone') + (d.it ? ' ' + d.it : '') + (a.time ? ' alle ' + a.time : '') + '. Avete posto? Grazie!';
+  }
+  function gcalLink(title, startIso, minutes, place) {
+    const m = String(startIso).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!m) return null;
+    const s = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    const e = new Date(s.getTime() + (Number(minutes) || 90) * 60e3);
+    const f = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + 'T' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '00';
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + enc(title) + '&dates=' + f(s) + '/' + f(e) + '&ctz=Europe/Rome' + (place ? '&location=' + enc(place) : '');
+  }
+  function btn(label, href, primary) {
+    const a = document.createElement('a');
+    a.className = primary ? 'act primary' : 'act'; a.textContent = label; a.href = href;
+    if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+    return a;
+  }
+  async function findPlaces(a) {
+    const c = { id: 'p' + Date.now().toString(36), kind: 'places', title: (a.what.charAt(0).toUpperCase() + a.what.slice(1)) + (a.area ? ' · ' + a.area : ''),
+      req: { what: a.what, area: a.area || '', date: a.date || '', time: a.time || '', people: a.people || 0 }, data: null, at: Date.now(), seen: false, loading: true };
+    cards.splice(cards[0] && cards[0].kind === 'news' ? 1 : 0, 0, c); renderCards();
+    try {
+      const r = await fetch('/api/places', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ what: a.what, area: a.area, city: 'Milano' }) });
+      c.data = await r.json();
+    } catch { c.data = { places: [] }; }
+    c.loading = false; saveCards(); renderCards();
+    openCard(c.id);
+    // si dijo día y hora, lo apunta para avisarle
+    if (a.date && a.time) doAction({ type: 'reminder', at: a.date + 'T' + a.time, label: c.title });
+  }
+  function renderPlaces(c, body) {
+    const req = c.req || {};
+    const when = [dayWords(req.date).es, req.time ? 'a las ' + req.time : '', req.people ? 'para ' + req.people : ''].filter(Boolean).join(' ');
+    const head = document.createElement('p'); head.className = 'brief-head';
+    head.textContent = c.loading ? 'Buscando sitios reales en el mapa…' : (c.data && c.data.places && c.data.places.length
+      ? 'Opciones reales cerca de ' + (c.data.area || 'Milán') + (when ? ' · ' + when : '') + '. Elige y reserva con un toque.'
+      : 'No he encontrado sitios de ese tipo por esa zona. Prueba con otra zona o tipo.');
+    body.append(head);
+    for (const p of (c.data && c.data.places) || []) {
+      const box = document.createElement('div'); box.className = 'place';
+      const b = document.createElement('b'); b.textContent = p.name; box.append(b);
+      const m = document.createElement('p'); m.textContent = [p.address, p.dist < 1000 ? p.dist + ' m' : (p.dist / 1000).toFixed(1) + ' km'].filter(Boolean).join(' · '); box.append(m);
+      const row = document.createElement('div'); row.className = 'acts';
+      row.append(btn('Reservar', p.website || mapsSearch(p), true));
+      if (p.phone) row.append(btn('Llamar', 'tel:' + p.phone.replace(/\s/g, '')));
+      if (p.phone) row.append(btn('WhatsApp', 'https://wa.me/' + digits(p.phone) + '?text=' + enc(bookingText(req))));
+      row.append(btn('Cómo llegar', mapsDir(p)));
+      if (req.date && req.time) { const g = gcalLink(c.title.split(' · ')[0] + ' en ' + p.name, req.date + 'T' + req.time, 120, p.name); if (g) row.append(btn('Al calendario', g)); }
+      box.append(row); body.append(box);
+    }
+  }
+  // Hojas de acción que no se guardan como tarjeta (mensajes y eventos)
+  function openActionSheet(title, fill) {
+    openCardId = '__action';
+    $('cardTitle').textContent = title;
+    $('cardRefresh').hidden = true; $('cardDelete').hidden = true;
+    const body = $('cardBody'); body.textContent = '';
+    fill(body);
+    openSheet('cardSheet');
+  }
+  function openMessage(a) {
+    openActionSheet('Mensaje' + (a.to ? ' para ' + a.to : ''), body => {
+      const ta = document.createElement('textarea'); ta.className = 'msgbox'; ta.value = a.text; ta.rows = 4; ta.setAttribute('aria-label', 'Mensaje');
+      body.append(ta);
+      const row = document.createElement('div'); row.className = 'acts';
+      const wa = btn('Enviar por WhatsApp', '#', true), sms = btn('SMS', '#'), cp = document.createElement('button');
+      const sync = () => { wa.href = 'https://wa.me/?text=' + enc(ta.value); sms.href = 'sms:?&body=' + enc(ta.value); };
+      sync(); ta.addEventListener('input', sync);
+      cp.type = 'button'; cp.className = 'act'; cp.textContent = 'Copiar';
+      cp.onclick = () => { try { navigator.clipboard.writeText(ta.value); cp.textContent = 'Copiado'; } catch {} };
+      row.append(wa, sms, cp); body.append(row);
+      const h = document.createElement('p'); h.className = 'hint'; h.textContent = 'WhatsApp te deja elegir el contacto y no envía nada hasta que tú lo confirmes.'; body.append(h);
+    });
+  }
+  function openCalendar(a) {
+    doAction({ type: 'reminder', at: a.start, label: a.title });
+    openActionSheet(a.title, body => {
+      const p = document.createElement('p'); p.className = 'brief-head';
+      p.textContent = whenText(new Date(a.start).getTime()) + (a.place ? ' · ' + a.place : '') + '. Ya te lo he apuntado en Recordatorios.';
+      body.append(p);
+      const row = document.createElement('div'); row.className = 'acts';
+      const g = gcalLink(a.title, a.start, a.minutes, a.place); if (g) row.append(btn('Añadir a Google Calendar', g, true));
+      body.append(row);
+    });
+  }
 
   // ---------- Historial ----------
   function addHistory(role, text) {

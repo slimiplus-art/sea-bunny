@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#F3ECE3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Sea Bunny</title>
-<link rel="manifest" href="/manifest.webmanifest?v=3">
-<link rel="icon" href="/icons/sb-192.png" type="image/png">
-<link rel="apple-touch-icon" href="/icons/sb-192.png">
+<link rel="manifest" href="/manifest.webmanifest?v=4">
+<link rel="icon" href="/icons/sb2-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/sb2-192.png">
 <link rel="preload" as="image" href="/parts/body.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -137,9 +137,18 @@ a{color:inherit}
 .news small{font-size:13px;font-weight:500;color:var(--accent)}
 .note-text{white-space:pre-wrap;line-height:1.55;font-size:16px}
 .card-foot{justify-content:space-between;align-items:center}
+/* Acciones del agente */
+.place{padding:14px 0;border-bottom:1px solid var(--line)}
+.place b{display:block;font-weight:600;font-size:16px}
+.place p{margin:2px 0 10px;font-size:14px;color:var(--ink-2)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.act{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;background:none}
+.act.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.msgbox{width:100%;margin:6px 0 12px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.45;resize:vertical}
+.msgbox:focus{outline:2px solid var(--ink);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.bubble,#bunny{transition:none}}
 #bunny{transition:transform .45s var(--ease)}
-body.sheeted #bunny{transform:translateY(-36%) scale(.7)}
+body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
 </style>
 </head>
 <body data-tod="day">
@@ -174,8 +183,8 @@ body.sheeted #bunny{transform:translateY(-36%) scale(.7)}
         <g id="accBack"></g>
         <g id="plume"><image href="/parts/plume.webp" x="-74" y="-116" width="148" height="121"/></g>
         <image id="body" href="/parts/body.webp" x="55" y="107" width="290" height="228"/>
-        <g id="earL"><ellipse cx="2" cy="5" rx="16" ry="6" fill="#9A6A2E" opacity=".22" filter="url(#root)"/><g transform="rotate(24)"><image href="/parts/ear-L.webp" x="-66.3" y="-84.9" width="91.0" height="87.9"/></g></g>
-        <g id="earR"><ellipse cx="-2" cy="6" rx="16" ry="6" fill="#9A6A2E" opacity=".22" filter="url(#root)"/><g transform="rotate(-24)"><image href="/parts/ear-R.webp" x="-24.6" y="-84.9" width="91.0" height="87.9"/></g></g>
+        <g id="earL"><ellipse cx="0" cy="5" rx="15" ry="5" fill="#9A6A2E" opacity=".22" filter="url(#root)"/><g transform="rotate(-6)"><image href="/parts/ear-straight.webp" x="-28.0" y="-81.0" width="56" height="83.0"/></g></g>
+        <g id="earR"><ellipse cx="0" cy="5" rx="15" ry="5" fill="#9A6A2E" opacity=".22" filter="url(#root)"/><g transform="rotate(6) scale(-1 1)"><image href="/parts/ear-straight.webp" x="-28.0" y="-81.0" width="56" height="83.0"/></g></g>
         <g id="face">
           <image id="blushL" href="/parts/x-blush.webp" x="144" y="234" width="34" height="28"/>
           <image id="blushR" href="/parts/x-blush.webp" x="290" y="232" width="34" height="28"/>
@@ -257,7 +266,7 @@ body.sheeted #bunny{transform:translateY(-36%) scale(.7)}
   </div>
 </section>
 
-<script src="/app.js?v=18"></script>
+<script src="/app.js?v=19"></script>
 <script src="/install.js"></script>
 </body>
 </html>
