@@ -66,6 +66,7 @@ module.exports = async (req, res) => {
   const kind = body && body.kind === 'topic' ? 'topic' : 'news';
   const query = String((body && body.query) || '').slice(0, 160);
   const lang = body && body.lang === 'it' ? 'it' : 'es';
+  const ask = String((body && body.ask) || '').slice(0, 240);
   const news = await fetchNews(kind, query, lang);
   if (!news.length) { res.status(200).json({ headline: '', items: [], error: 'no_results' }); return; }
 
@@ -79,10 +80,13 @@ module.exports = async (req, res) => {
 Titulares disponibles (los más recientes primero):
 ${list}
 
-Elige las 5 noticias más importantes del día (prioriza actualidad, política, economía, sociedad, ciencia y deportes; evita curiosidades y publirreportajes) e interesantes${kind === 'topic' ? ' que de verdad traten sobre "' + query + '"' : ''}, sin repetir la misma historia.
+${kind === 'topic' && ask ? `LO QUE QUIERE SABER EXACTAMENTE: «${ask}».
+Primero escribe "answer": 1-3 frases que le respondan DIRECTAMENTE a eso usando solo los titulares (si pide un resultado, da el marcador y contra quién; si pide cuándo, da la fecha). Si los titulares no lo dicen, dilo con sinceridad ("Hoy no he encontrado…") y cuenta lo más cercano. Nada de rodeos ni saludos.
+Luego elige como mucho 5 noticias que sirvan para ESO (no noticias sueltas del tema); si solo 1 o 2 sirven, pon solo esas.
+` : ''}Elige las 5 noticias más importantes del día (prioriza actualidad, política, economía, sociedad, ciencia y deportes; evita curiosidades y publirreportajes) e interesantes${kind === 'topic' ? ' que de verdad traten sobre "' + query + '"' : ''}, sin repetir la misma historia.
 Para cada una escribe un resumen de una frase clara (máx. 22 palabras) basado SOLO en el titular; no inventes datos.
 Escribe en ${lang === 'it' ? 'italiano' : 'español'}.
-Responde SOLO con JSON: {"headline": "frase corta que resume lo más importante (máx. 12 palabras, sin saludos)", "items": [{"i": número, "summary": "…"}]}`;
+Responde SOLO con JSON: {"answer": "${kind === 'topic' && ask ? 'respuesta directa' : ''}", "headline": "frase corta que resume lo más importante (máx. 12 palabras, sin saludos)", "items": [{"i": número, "summary": "…"}]}`;
   const ai = await gemini(key, prompt);
   if (!ai || !Array.isArray(ai.items)) { res.status(200).json(fallback()); return; }
   const items = ai.items
@@ -90,5 +94,5 @@ Responde SOLO con JSON: {"headline": "frase corta que resume lo más importante 
     .filter(x => x.n)
     .slice(0, 6)
     .map(x => ({ title: x.n.title, summary: x.summary, url: x.n.url, source: x.n.source, when: x.n.t }));
-  res.status(200).json({ headline: String(ai.headline || '').slice(0, 120) || items[0]?.title || '', items: items.length ? items : fallback().items });
+  res.status(200).json({ answer: String(ai.answer || '').slice(0, 400), headline: String(ai.headline || '').slice(0, 120) || items[0]?.title || '', items: items.length ? items : fallback().items });
 };

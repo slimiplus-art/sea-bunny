@@ -50,6 +50,19 @@ a{color:inherit}
 .say{padding:22px 24px 0;min-height:120px}
 .bubble{margin:0;font-family:"Bricolage Grotesque",Inter,sans-serif;font-weight:400;font-size:clamp(25px,7.4vw,31px);line-height:1.15;letter-spacing:-.02em;text-wrap:balance;
   max-height:4.7em;overflow:hidden;transition:opacity .4s ease,color .4s ease}
+.bubble.m{font-size:clamp(21px,6vw,25px)}
+.bubble.s{font-size:clamp(18px,5.1vw,21px);line-height:1.22}
+.bubble.more{-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent);cursor:pointer}
+.readall{display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);font-size:14px;font-weight:500;color:var(--ink);background:var(--paper-2)}
+.readall svg{width:14px;height:14px}
+.askbox{margin-top:22px}
+.said{font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:22px;line-height:1.35;letter-spacing:-.01em;margin:4px 0 12px;white-space:pre-wrap}
+.jump{position:sticky;bottom:0;height:0;z-index:2}
+.jump>div{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;padding:0 16px;transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.jump button{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 16px;border-radius:20px;background:var(--paper-2);border:1px solid var(--line);font-size:14px;font-weight:500;color:var(--ink);
+  box-shadow:0 6px 16px -8px rgba(43,33,30,.35);white-space:nowrap}
+.jump svg{width:16px;height:16px;color:var(--accent)}
+.jump.off>div{opacity:0;transform:translateY(10px);pointer-events:none}
 .bubble.hide{color:var(--ink-2)}
 .bubble.think{color:var(--ink-3)}
 .caption{min-height:22px;margin:10px 0 0;font-size:14px;color:var(--ink-3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -219,7 +232,7 @@ button.item time{font-weight:500;color:var(--ink-3)}
 .msgbox:focus{outline:2px solid var(--ink);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.sheet,.scrim,.bubble,#bunny{transition:none}}
 #bunny{transition:transform .45s var(--ease)}
-body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
+body.sheeted #bunny{transform:translateY(10%) scale(.9);pointer-events:none}
 </style>
 </head>
 <body data-tod="day">
@@ -240,6 +253,7 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
 
 <section class="say" aria-live="polite">
   <p class="bubble" id="bubble"></p>
+  <button class="readall" id="readAll" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Leer todo</button>
   <p class="caption" id="caption"></p>
   <p class="sr" id="status">tranquilo</p>
 </section>
@@ -274,13 +288,17 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
 
 </main>
 
+<div class="jump" id="jump"><div>
+  <button id="jumpAgenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="jumpAgendaT">Tu agenda</span></button>
+  <button id="jumpForYou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6"/></svg><span id="jumpForYouT">Para ti</span></button>
+</div></div>
 <section class="sec" id="agendaSec" aria-labelledby="agH">
   <div class="sec-h"><h2 id="agH">Hoy</h2>
     <button class="cal" id="dayBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendario</button></div>
   <div class="week" id="week" role="tablist" aria-label="Elige un día"></div>
   <ul class="tasks" id="tasks"></ul>
 </section>
-<section class="sec foryou" aria-labelledby="fyH">
+<section class="sec foryou" id="forYouSec" aria-labelledby="fyH">
   <div class="sec-h"><h2 id="fyH">Para ti</h2></div>
   <div class="cards" id="cards"></div>
 </section>
@@ -371,7 +389,7 @@ body.sheeted #bunny{transform:translateY(-58%) scale(.62)}
   </div>
 </section>
 
-<script src="/app.js?v=21"></script>
+<script src="/app.js?v=22"></script>
 <script src="/install.js"></script>
 </body>
 </html>

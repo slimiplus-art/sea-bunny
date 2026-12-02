@@ -438,11 +438,22 @@
   })();
 
   // ---------- Bocadillo y subtítulo ----------
-  let typeTimer = null, bubbleHideTimer = null;
+  let typeTimer = null, bubbleHideTimer = null, lastSaid = { t: '', at: 0 };
+  // Si no cabe, se difumina y aparece «Leer todo»: lo abres y lo lees entero.
+  function checkOverflow() {
+    const more = bubble.scrollHeight > bubble.clientHeight + 2;
+    bubble.classList.toggle('more', more);
+    $('readAll').hidden = !more;
+  }
   function showBubble(text, durationMs = 0) {
     clearInterval(typeTimer); clearTimeout(bubbleHideTimer);
-    bubble.classList.remove('think', 'hide');
-    if (!durationMs || reduced) { bubble.textContent = text; return; }
+    bubble.classList.remove('think', 'hide', 'more');
+    $('readAll').hidden = true;
+    const n = String(text).length;
+    bubble.classList.toggle('m', n > 80 && n <= 150);
+    bubble.classList.toggle('s', n > 150);
+    lastSaid = { t: String(text), at: Date.now() };
+    if (!durationMs || reduced) { bubble.textContent = text; checkOverflow(); return; }
     const chars = [...text];
     let i = 0;
     const step = Math.max(14, Math.min(70, durationMs / Math.max(1, chars.length)));
@@ -450,17 +461,20 @@
     typeTimer = setInterval(() => {
       i = Math.min(chars.length, i + 1);
       bubble.textContent = chars.slice(0, i).join('');
+      if (i % 8 === 0 || i >= chars.length) checkOverflow();
       if (i >= chars.length) clearInterval(typeTimer);
     }, step);
   }
   function thinkingBubble() {
     clearInterval(typeTimer); clearTimeout(bubbleHideTimer);
-    bubble.classList.remove('hide'); bubble.classList.add('think');
+    bubble.classList.remove('hide', 'more', 'm', 's'); bubble.classList.add('think');
+    $('readAll').hidden = true;
     bubble.textContent = '···';
   }
   function hideBubbleLater(ms = 9000) {
     clearTimeout(bubbleHideTimer);
-    bubbleHideTimer = setTimeout(() => { if (!busy && !listening) bubble.classList.add('hide'); }, ms);
+    // si es largo, no lo apaga: le das tiempo a leerlo o a tocar «Leer todo»
+    bubbleHideTimer = setTimeout(() => { if (!busy && !listening && !bubble.classList.contains('more')) bubble.classList.add('hide'); }, ms);
   }
   function setCaption(text, you = false) {
     caption.textContent = text;
@@ -807,7 +821,7 @@
     if (a.type === 'place' && a.what) { findPlaces(a); return true; }
     if (a.type === 'message' && a.text) { openMessage(a); return true; }
     if (a.type === 'calendar' && a.title && a.start) { openCalendar(a); return true; }
-    if (a.type === 'routine' && (a.query || a.title)) { addRoutine(String(a.title || a.query), String(a.query || a.title)); return true; }
+    if (a.type === 'routine' && (a.query || a.title)) { addRoutine(String(a.title || a.query), String(a.query || a.title), String(a.ask || '')); return true; }
     if (a.type === 'save' && (a.text || a.title)) { addNote(String(a.title || 'Guardado'), String(a.text || a.title)); return true; }
     if (!at) return false;
     if (a.kind === 'event') kind = 'event';
@@ -1396,7 +1410,7 @@
   function cardMeta(c) {
     if (c.loading) return 'Preparando…';
     if (c.kind === 'news') return c.data ? 'Actualizadas ' + whenAgo(c.at) : 'Toca para prepararlas';
-    if (c.kind === 'topic') return c.data && c.data.items && c.data.items[0] ? c.data.items[0].title : 'Se actualiza cada mañana';
+    if (c.kind === 'topic') return c.data && c.data.answer ? c.data.answer : c.data && c.data.items && c.data.items[0] ? c.data.items[0].title : 'Se actualiza cada mañana';
     if (c.kind === 'places') { const n = c.data && c.data.places ? c.data.places.length : 0; return n ? n + (n === 1 ? ' sitio para reservar' : ' sitios para reservar') : 'Sin resultados'; }
     return c.text || '';
   }
@@ -1422,13 +1436,13 @@
     add.onclick = () => openTyper(null, 'Cada mañana cuéntame las novedades de ');
     box.append(add);
   }
-  function renderCards() { renderWeek(); renderTasks(); renderForYou(); }
+  function renderCards() { renderWeek(); renderTasks(); renderForYou(); try { paintJump(); } catch {} }
   async function refreshCard(c, force) {
     if (c.kind === 'note' || c.kind === 'places' || c.loading) return;
     c.loading = true; renderCards(); if (openCardId === c.id) renderCardDetail();
     try {
       const r = await fetch('/api/brief', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: c.kind === 'news' ? 'news' : 'topic', query: c.query, lang: cardLang() }) });
+        body: JSON.stringify({ kind: c.kind === 'news' ? 'news' : 'topic', query: c.query, ask: c.ask || (c.kind === 'topic' ? 'Las novedades más importantes de hoy sobre ' + c.title : ''), lang: cardLang() }) });
       const j = await r.json();
       if (j && Array.isArray(j.items)) { c.data = j; c.at = Date.now(); c.seen = openCardId === c.id; }
     } catch {}
@@ -1441,8 +1455,8 @@
     if (Date.now() < six) return;
     for (const c of cards) if ((c.kind === 'news' || c.kind === 'topic') && (c.at || 0) < six) await refreshCard(c);
   }
-  function addRoutine(title, query) {
-    const c = { id: 'r' + Date.now().toString(36), kind: 'topic', title: title.slice(0, 40), query: query.slice(0, 120), data: null, at: 0, seen: false };
+  function addRoutine(title, query, ask = '') {
+    const c = { id: 'r' + Date.now().toString(36), kind: 'topic', title: title.slice(0, 40), query: query.slice(0, 120), ask: ask.slice(0, 240), data: null, at: 0, seen: false };
     cards.splice(1, 0, c); saveCards(); renderCards();
     refreshCard(c);
   }
@@ -1478,8 +1492,11 @@
       p.textContent = c.loading ? 'Sea Bunny está buscando y resumiendo las noticias…' : 'Todavía no está preparada. Toca «Actualizar ahora».';
       body.append(p); return;
     }
+    if (c.data.answer) {
+      const ans = document.createElement('p'); ans.className = 'said'; ans.textContent = c.data.answer; body.append(ans);
+    }
     const head = document.createElement('p'); head.className = 'brief-head';
-    head.textContent = (c.data.headline ? c.data.headline + ' · ' : '') + 'Actualizada ' + whenAgo(c.at);
+    head.textContent = (c.data.answer ? 'Fuentes · ' : (c.data.headline ? c.data.headline + ' · ' : '')) + 'Actualizada ' + whenAgo(c.at);
     body.append(head);
     if (!c.data.items.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'Hoy no he encontrado nada nuevo sobre esto.'; body.append(p); }
     for (const it of c.data.items) {
@@ -1489,6 +1506,17 @@
       const sm = document.createElement('small'); sm.textContent = (it.source ? it.source + ' · ' : '') + 'Leer'; a.append(sm);
       body.append(a);
     }
+    if (c.kind === 'topic') askEditor(c, body);
+  }
+  // Qué quieres que te cuente exactamente esta tarjeta
+  function askEditor(c, body) {
+    const f = document.createElement('div'); f.className = 'field askbox';
+    const l = document.createElement('span'); l.textContent = '¿Qué quieres saber cada mañana?';
+    const ta = document.createElement('textarea'); ta.className = 'msgbox'; ta.rows = 2;
+    ta.value = c.ask || ''; ta.placeholder = 'Por ejemplo: el resultado del último partido y cuándo juega el siguiente';
+    const save = document.createElement('button'); save.type = 'button'; save.className = 'act primary'; save.textContent = 'Guardar y actualizar';
+    save.onclick = () => { c.ask = ta.value.trim().slice(0, 240); saveCards(); refreshCard(c, true); };
+    f.append(l, ta, save); body.append(f);
   }
   function openCard(id) {
     const c = cards.find(x => x.id === id);
@@ -1871,6 +1899,39 @@
   // si te habla mientras estás abajo, lo ves en la barrita
   new MutationObserver(() => { if (mini.classList.contains('on')) $('miniSay').textContent = (bubble.textContent || '').trim() || 'Sea Bunny'; })
     .observe(bubble, { childList: true, characterData: true, subtree: true });
+
+  // ---------- Leer entero lo que ha dicho ----------
+  function openSaid() {
+    if (!lastSaid.t) return;
+    openActionSheet('Sea Bunny te ha dicho', body => {
+      const p = document.createElement('p'); p.className = 'said'; p.textContent = lastSaid.t; body.append(p);
+      const tm = document.createElement('p'); tm.className = 'hint';
+      tm.textContent = new Date(lastSaid.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      body.append(tm);
+      const row = document.createElement('div'); row.className = 'acts';
+      const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'act'; cp.textContent = 'Copiar';
+      cp.onclick = () => { try { navigator.clipboard.writeText(lastSaid.t); cp.textContent = 'Copiado'; } catch {} };
+      const conv = document.createElement('button'); conv.type = 'button'; conv.className = 'act primary'; conv.textContent = 'Ver toda la conversación';
+      conv.onclick = () => { closeSheet(); setTimeout(() => openSheet('historySheet'), 340); };
+      row.append(conv, cp); body.append(row);
+    });
+  }
+  $('readAll').addEventListener('click', openSaid);
+  bubble.addEventListener('click', () => { if (bubble.classList.contains('more')) openSaid(); });
+
+  // ---------- Atajos: tu agenda y «Para ti» siempre a mano ----------
+  const jump = $('jump');
+  const goTo = id => { const el = $(id); scroller.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' }); };
+  $('jumpAgenda').addEventListener('click', () => { haptic(10); goTo('agendaSec'); });
+  $('jumpForYou').addEventListener('click', () => { haptic(10); goTo('forYouSec'); });
+  scroller.addEventListener('scroll', () => jump.classList.toggle('off', scroller.scrollTop > 60), { passive: true });
+  function paintJump() {
+    const end = new Date(); end.setHours(23, 59, 59, 999);
+    const n = pending().filter(t => t.at <= end.getTime()).length;
+    $('jumpAgendaT').textContent = n ? 'Hoy · ' + n + (n === 1 ? ' pendiente' : ' pendientes') : 'Tu agenda';
+    const fresh = cards.filter(c => !c.seen && !c.loading).length;
+    $('jumpForYouT').textContent = fresh ? 'Para ti · ' + fresh + (fresh === 1 ? ' nueva' : ' nuevas') : 'Para ti';
+  }
 
   // ---------- Arranque ----------
   applyTod();
